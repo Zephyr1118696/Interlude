@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Interlude</string>
+    <string name="service_description">Interlude uses this only to know which app is open, so it can show its pause window and count your time in the apps you chose to guard. It does not read your screen or what you type, and it sends nothing anywhere.</string>
+    <string name="widget_todo_title">Tasks</string>
+    <string name="widget_todo_empty">Nothing left. Open Interlude to add a task.</string>
+    <string name="widget_calendar_title">Deadlines</string>
+    <string name="widget_calendar_empty">No upcoming deadlines.</string>
+    <string name="widget_refresh">Refresh</string>
+    <string name="widget_add_task">Add a task</string>
+    <string name="widget_todo_description">Your unfinished tasks, with tap-to-check boxes.</string>
+    <string name="widget_calendar_description">Upcoming deadlines from your important tasks.</string>
+</resources>
