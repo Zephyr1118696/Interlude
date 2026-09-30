@@ -1,163 +1,169 @@
-# Interlude (Android)
+# Interlude
 
-An app blocker that slows you down instead of blocking you. When you open a guarded app, a floating
-window appears with a countdown, your tasks and your remaining time. Finishing tasks shortens the wait.
+**Version 1.5** · Android 10 and newer
 
-Works on Android 10 and newer (built and designed with Android 12 in mind).
+Interlude is an app blocker that slows you down instead of locking you out. When you open an app you have
+chosen to guard, a floating card appears with a countdown, your tasks and your time left for the day.
+Get your tasks done and the wait gets shorter.
 
-## Build and install (Android Studio)
+Everything stays on your phone. Interlude has no account, no ads, no analytics and no internet permission.
 
-1. Install Android Studio (free): https://developer.android.com/studio
-2. Unzip this folder. In Android Studio choose **File > Open** and pick the `Interlude` folder.
-3. Wait for "Gradle sync" to finish. The first time it downloads a lot and may ask to install
-   Android SDK 34. Click Install/Accept when asked.
-4. On your phone: **Settings > About phone**, tap **Build number** 7 times, then
-   **Settings > System > Developer options > USB debugging** on. Plug in the phone and allow the prompt.
-5. Press the green **Run** button. The app installs and opens.
+## What's new in 1.5
 
-No cable? **Build > Build App Bundle(s) / APK(s) > Build APK(s)**, then copy
-`app/build/outputs/apk/debug/app-debug.apk` to your phone and open it.
+- **Choose your font.** Settings > Font has 8 presets, each previewed in its own typeface: Inter, Nunito,
+  Quicksand, Space Grotesk, Lora, Courier Prime, Patrick Hand and Caveat. The choice applies to the whole
+  app and to the pause window.
+- **The Deadlines widget is now a Gantt chart.** See every important deadline as a bar on a timeline, with
+  time used and time left, a "now" line, and colours that warn you as a deadline gets close.
+- **More reliable Deadlines widget.** It no longer gets stuck on "loading".
+- **The "Interlude is on" notification stays.** If you swipe it away (Android 14 and newer allow this), it comes
+  straight back. To remove it, turn off Settings > Status notification.
 
-## Permissions (the app walks you through these on first launch)
+## Features
+
+- **A pause before guarded apps.** Put apps into groups. Opening one shows a countdown you have to wait out.
+- **Tasks shorten the wait.** Tick a task in the pause window and the countdown drops.
+- **Daily limits per group,** with optional time checks every few minutes while you are in an app.
+- **Strict mode.** Go over your limit and the group is blocked until tomorrow. With strict mode off, going
+  over breaks your streak and each extra open doubles the wait.
+- **Streaks and Freeze.** A day counts at midnight. Freeze skips the pauses for a while, but it breaks your streak.
+- **Deadlines and reminders.** Important tasks can have a deadline and a reminder with Mark done and Snooze buttons.
+- **Calendar.** A month view with a dot on every day that has a deadline.
+- **Two home-screen widgets:** a Tasks widget and a Deadlines Gantt chart.
+- **Themes.** Five colours for everyone (Graphite, Sage, Clay, Ochre, Rose), light or dark or follow the phone.
+  Supporters also get Olive and Sand.
+
+## Install
+
+1. Download the APK and open it on your phone. Allow installs from this source if Android asks.
+2. Open Interlude and follow the setup. It walks you through each permission below.
+3. In the **Apps** tab, create a group, add the apps you want to guard and set a daily limit.
+
+Installing an update over an older version can switch Accessibility off once on some phones. Turn it back on
+after updating.
+
+## Permissions
 
 | Permission | Why | Required |
 |---|---|---|
 | **Accessibility** | Tells Interlude which app is open. It is how the pause window and time tracking work. It does not read your screen. | Yes |
-| **Display over other apps** | Lets the floating window appear on top of the app you opened. | Yes |
-| **Notifications** | Deadline reminders with Mark done / Snooze buttons. | Recommended |
+| **Display over other apps** | Lets the pause window appear on top of the app you opened. | Yes |
+| **Notifications** | Deadline reminders with Mark done and Snooze buttons. | Recommended |
 | **Alarms and reminders** (Android 12+) | Reminders fire on the exact minute. | Recommended |
 | **Ignore battery optimization** | Stops Android from putting the blocker to sleep. | Recommended |
 | Auto-start / background (Xiaomi, Oppo, Vivo, Huawei, Samsung) | Extra battery managers on those brands. Android can't check this for us. | Recommended |
 
-Android 13+ only: if the Accessibility switch is greyed out, open App info > three dots >
-**Allow restricted settings**, then try again. Android 12 doesn't need this.
+On Android 13 and newer, if the Accessibility switch is greyed out, open **App info > three dots > Allow
+restricted settings**, then try again.
 
-## How it works
+You can withdraw consent any time in **Settings > Privacy > Withdraw consent**, or turn Interlude off in
+Android's Accessibility settings.
 
-- `GuardService` (the accessibility service) sees which window is in front. If it belongs to a guarded
-  group it launches `FloatingActivity`, a see-through window over the app.
-- After you press Continue, the service counts the seconds you spend in that app against the group's
-  daily limit, and pops the window up again every N minutes (Settings > Time check every).
-- Wait = base wait + seconds per unfinished routine/important task. Optional tasks add nothing.
-- Over the limit: strict blocking ON = blocked until tomorrow. OFF = it breaks your streak and each
-  extra open doubles the wait (max 10 minutes).
-- Freezing interruptions or going over a limit breaks your streak. A day counts at midnight.
+## How the wait works
 
-## Testing tips
+- **Wait** = base wait + a few seconds for each unfinished routine or important task. Optional tasks add
+  nothing. The wait never goes above 10 minutes.
+- **Come back quickly.** Pass the wait once. If you leave and return to the same group in less than your
+  "Time check every" setting, there is no new pause.
+- **Time checks.** While you are in a guarded app, Interlude pauses you again every N minutes
+  (Settings > Time check every).
+- **Over the limit.** Strict mode on: blocked until tomorrow. Off: your streak breaks and each extra open
+  doubles the wait.
 
-- Set a group's limit to 5 minutes and "Time check every" to 5 min to see the limit and check-ins quickly.
-- To test the wait, open a guarded app and watch the ring. Tick a task in the window to see the wait drop.
-- If nothing happens when you open a guarded app: check that Accessibility shows Interlude as On, and that
-  the app is in a group (Apps tab).
+## Widgets
 
-## Files
+Long-press your home screen, choose **Widgets > Interlude**.
 
-- `GuardService.kt` detects apps, tracks time, launches the window
-- `FloatingActivity.kt`, `FloatingUi.kt` the floating window
-- `Store.kt`, `Data.kt` all saved data (on your phone only)
-- `Reminders.kt` deadline reminders and notifications
-- `Screens.kt`, `PermissionsScreen.kt`, `MainActivity.kt` the main app
+- **Tasks:** every unfinished task. Tap the circle to check one off. Tap + to open the app and add one.
+- **Deadlines (Gantt chart):** one row per important task with a deadline.
+  - The bar runs from when you added the task to its deadline.
+  - The solid part is the time already used. The faded part is the time left.
+  - The vertical line is now. The chart starts at midnight today.
+  - Bars turn amber in the last hour and red when overdue.
+  - Make the widget taller to see more rows, or wider to see more days. Extra tasks collapse into "+N more".
+  - Tasks added before 1.5 have no start time, so they show a 1-day bar ending at their deadline.
 
-## Version 1.1 changes (for Google Play)
+Both widgets follow your light or dark setting and update whenever a task changes. Android also refreshes
+them about every 30 minutes. Widgets use the phone's own font, and the Deadlines chart uses Inter, because
+Android does not let widgets use a custom font.
 
-- Consent screen before Accessibility (Google Play's "prominent disclosure"). Interlude does nothing until you agree.
-- Privacy policy inside the app (Settings > Privacy) and `PRIVACY_POLICY.md` to host online.
-- Settings > Privacy > Withdraw consent.
-- `PLAY_STORE.md`: the full publishing checklist, listing text and form answers.
-- versionCode 2, versionName 1.1.
+## Fonts
 
-### Target API 36 (required for Google Play)
+Pick one in **Settings > Font**. All fonts are bundled inside the app, so nothing is downloaded.
 
-Google Play only accepts new apps and updates that target Android 16 (API 36). This needs a newer build toolchain.
+| Font | Feel |
+|---|---|
+| Inter (default) | Clean and neutral |
+| Nunito | Soft and rounded |
+| Quicksand | Light and airy |
+| Space Grotesk | Modern study desk |
+| Lora | Bookish serif |
+| Courier Prime | Typewriter notes |
+| Patrick Hand | Handwritten margin notes |
+| Caveat | Cursive notebook |
 
-1. In Android Studio choose **Tools > AGP Upgrade Assistant** (or accept the "project update recommended" prompt)
-   and let it upgrade the Android Gradle Plugin and Gradle.
-2. In `app/build.gradle.kts` set `compileSdk = 36` and `targetSdk = 36`. Leave `minSdk = 29`.
-3. Sync, build, and test on your phone. If there are errors, send them to me.
+Handwriting fonts look a little smaller than Inter at the same size.
 
-## Version 1.2 changes
+## Privacy
 
-**Keeping the guard on**
-- Errors inside the service are caught, so one bad event can't crash it.
-- A quiet "Interlude is guarding your apps" notification (Settings > Keep Interlude running). Where the phone
-  allows it, this also runs as a foreground service, which makes some phones less likely to stop Interlude.
-- If Android switches Accessibility off, Interlude alerts you ("Interlude stopped, tap to turn it back on").
-  It checks about every 15 minutes, and repeats at most every 3 hours. Android does not let any app turn
-  Accessibility back on by itself.
-- The Dashboard shows "Guard on" when everything is set up.
-- Note: installing an update over the old version (for example pressing Run in Android Studio) can switch
-  Accessibility off once on some phones. Turn it back on after updating.
+- Your tasks, groups, usage, streak and settings are stored only on your phone.
+- Interlude has no internet permission, so it cannot send your data anywhere.
+- Accessibility is used only to see which app is in front. It does not read the screen, what you type, or
+  your messages and passwords.
+- The full policy is inside the app (Settings > Privacy) and in `PRIVACY_POLICY.md`.
 
-**Time check across re-opens**
-- Pass the wait once. If you leave and come back to the same group in less than "Time check every N min",
-  there is no pause, and your use keeps counting toward the next time check.
-- Away for N minutes or more, or a time check you never passed: the next open starts with the full wait.
-- Over the daily limit, strict blocking and freeze work as before. If Time check is Off, every open pauses.
-- To test: set Time check to 5 min, open a guarded app and pass the wait, leave, return within 5 minutes
-  (no pause), then wait more than 5 minutes and return (full wait again).
+## Troubleshooting
 
-**Support Interlude**
-- Settings > Support Interlude: a Donate button and an honor-system "I've donated" button.
-- Supporters get a Supporter badge and two extra themes, Olive and Sand.
-- Put your donation page in `DONATE_URL` in `Support.kt`. It is empty now, so the button is disabled.
-- For the Play build set `SHOW_DONATE_LINK = false` (see PLAY_STORE.md). Play tips come in a later version.
+- **Nothing happens when I open a guarded app.** Check that Accessibility shows Interlude as On, that the
+  app is in a group (Apps tab), and that the Dashboard says "Guard on".
+- **Interlude stopped.** Android sometimes switches Accessibility off. Interlude alerts you about every
+  15 minutes (and repeats at most every 3 hours). Tap the alert to turn it back on. Android does not let any
+  app do this by itself.
+- **A widget looks wrong after an update.** Remove it and add it again.
+- **To test quickly,** set a group's limit and "Time check every" to 5 minutes.
 
-## Version 1.3 changes
+## Version history
 
-**Calendar screen**
-- New Calendar tab: a month grid with a dot on any day that has an important task's deadline. Tap a day to
-  see its tasks, with an Upcoming list below for the next deadlines after today.
-- This is a view of your existing task deadlines, not a sync with Google Calendar or any other calendar app.
+**1.5** Font picker with 8 fonts. Deadlines widget is a Gantt chart and no longer gets stuck loading. Tasks now
+record when they were added. The status notification returns if swiped away.
 
-**Two home-screen widgets** (long-press your home screen > Widgets > Interlude)
-- **Tasks widget:** all unfinished tasks (routine, important, optional), tap the circle to check one off
-  right from the home screen, tap + to open the app and add one.
-- **Deadlines widget:** upcoming deadlines from important tasks, read-only, tap to open the app.
-- Both match your light/dark setting and update whenever a task changes in the app. Android also refreshes
-  them roughly every 30 minutes on its own.
-- Widgets run in a separate process from the app (Android's design, not something this app controls) and
-  can't use the same animated look as the app or the floating window; they use plain Android widget views.
+**1.4** New look: flat colours, muted accents, one typeface, plain-language text, and widgets that follow
+light and dark mode.
 
-**Play tips (Play Store build only)**
-- Settings > Support Interlude now shows tip buttons (small/medium/large) using Google Play Billing when
-  `SHOW_DONATE_LINK = false` in `Support.kt`. The direct-APK build keeps the external donation link.
-- A successful tip unlocks the Supporter badge and the Olive/Sand themes, the same as the honor-system
-  button in the direct build.
-- Setup required in Play Console before this works: see PLAY_STORE.md section "0c".
-- I could not compile-check `Billing.kt` here, since it depends on Google's Play Billing library and this
-  environment can't reach Google's Maven repository. Build it in Android Studio and send me any errors.
+**1.3** Calendar tab. Tasks and Deadlines home-screen widgets. Google Play tips for supporters.
 
-## Version 1.4: new look
+**1.2** Keep-alive notification and a watchdog that alerts you if Accessibility is turned off. Time checks that
+survive quick re-opens. Support Interlude with Supporter badge and two extra themes.
 
-**Colors**
-- Flat colors only: one background, one card color, one thin border, and one accent. No gradients, no
-  see-through panels, no glow. The floating window is now a plain card in the same colors as the app.
-- Muted accents. Free: Sage (default), Clay, Ochre, Rose, Graphite. Supporter: Olive, Sand.
-  Each has a light and a dark version. Pick in Settings > Color theme.
-- If you had Indigo, Aurora or Ember saved from an older version, the app switches you to Sage.
-- Status colors (on, warning, problem) are muted and only used for small labels.
+**1.1** Consent screen before Accessibility, in-app privacy policy, and Withdraw consent.
 
-**Type and spacing**
-- One font: Inter, included in the app (`res/font`). Its license (SIL Open Font License) is in `INTER_LICENSE.txt`.
-  Keep that file in the project.
-- Text sizes: 12, 14, 16, 20, 28 and 48 only. Line height is 1.3 to 1.45 times the text size.
-- Spacing is in steps of 4.
-- Home-screen widgets use the phone's own font. Android does not let widgets use a custom font.
+**1.0** First release.
 
-**Copy**
-- Every label, message, dialog and notification was rewritten in short, plain sentences.
-- "How the rules work" is now "Your rules today", a list of your actual numbers (wait, time check, each
-  group's limit) instead of paragraphs.
-- The permissions card in Settings shows how many of the 5 permissions are on.
+## Building from source
 
-**Removed**
-- The glowing circle behind the countdown, the gradient, the tinted panels, the gold highlight, the star
-  on the Supporter badge, and the blue "frozen" banner.
+1. Install Android Studio: https://developer.android.com/studio
+2. Choose **File > Open** and pick the `Interlude` folder. Let Gradle sync finish. It may ask you to install
+   Android SDK 34.
+3. Turn on USB debugging on your phone and press **Run**. Or use **Build > Build APK(s)** and copy
+   `app/build/outputs/apk/debug/app-debug.apk` to your phone.
 
-**Widgets**
-- They now match your light/dark choice. Before, the background was always white, so in dark mode the
-  text would have been hard to read.
+Kotlin and Jetpack Compose, `minSdk 29`. Publishing to Google Play needs `compileSdk` and `targetSdk` set to
+36. The full checklist is in `PLAY_STORE.md`.
 
-**Google Play listing**
-- `PLAY_STORE.md` section 3 has new listing text in plain English with real numbers, and a list of the 5
-  screenshots to take on your own phone.
+**Project layout**
+
+- `GuardService.kt`, `Guardian.kt`: detects apps, tracks time, launches the window, watches for Accessibility being switched off
+- `FloatingActivity.kt`, `FloatingUi.kt`: the pause window
+- `Store.kt`, `Data.kt`: all saved data
+- `Reminders.kt`: deadline reminders and notifications
+- `MainActivity.kt`, `Screens.kt`, `CalendarScreen.kt`, `PermissionsScreen.kt`, `Components.kt`: the app screens
+- `Theme.kt`, `Fonts.kt`: colours, type and the font list (to add a font, put a `.ttf` in `res/font` and add one line to `FontChoices`)
+- `TodoWidgetProvider.kt`, `TodoRemoteViewsService.kt`: the Tasks widget
+- `CalendarWidgetProvider.kt`, `GanttRenderer.kt`: the Deadlines Gantt widget
+- `WidgetTheme.kt`: widget colours
+- `Support.kt`, `Billing.kt`, `Legal.kt`: Supporter options and the in-app policies
+
+## Licenses
+
+All bundled fonts are free under the SIL Open Font License 1.1. The license texts are in `INTER_LICENSE.txt`
+and the `FONT_LICENSES` folder. Keep them with the project.
