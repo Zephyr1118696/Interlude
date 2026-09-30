@@ -16,6 +16,8 @@ Everything stays on your phone. Interlude has no account, no ads, no analytics a
 - **The Deadlines widget is now a Gantt chart.** See every important deadline as a bar on a timeline, with
   time used and time left, a "now" line, and colours that warn you as a deadline gets close.
 - **More reliable Deadlines widget.** It no longer gets stuck on "loading".
+- **The "Interlude is on" notification stays.** If you swipe it away (Android 14 and newer allow this), it comes
+  straight back. To remove it, turn off Settings > Status notification.
 
 ## Features
 
@@ -123,7 +125,7 @@ Handwriting fonts look a little smaller than Inter at the same size.
 ## Version history
 
 **1.5** Font picker with 8 fonts. Deadlines widget is a Gantt chart and no longer gets stuck loading. Tasks now
-record when they were added.
+record when they were added. The status notification returns if swiped away.
 
 **1.4** New look: flat colours, muted accents, one typeface, plain-language text, and widgets that follow
 light and dark mode.
@@ -137,7 +139,13 @@ survive quick re-opens. Support Interlude with Supporter badge and two extra the
 
 **1.0** First release.
 
+## Building from source
 
+1. Install Android Studio: https://developer.android.com/studio
+2. Choose **File > Open** and pick the `Interlude` folder. Let Gradle sync finish. It may ask you to install
+   Android SDK 34.
+3. Turn on USB debugging on your phone and press **Run**. Or use **Build > Build APK(s)** and copy
+   `app/build/outputs/apk/debug/app-debug.apk` to your phone.
 
 Kotlin and Jetpack Compose, `minSdk 29`. Publishing to Google Play needs `compileSdk` and `targetSdk` set to
 36. The full checklist is in `PLAY_STORE.md`.
