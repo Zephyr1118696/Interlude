@@ -126,7 +126,8 @@ object Store {
                 cat = cat,
                 due = if (hasDue) due else null,
                 remindMin = if (hasDue) remindMin else null,
-                remindAt = if (hasDue) computeRemind(due, remindMin, now) else null
+                remindAt = if (hasDue) computeRemind(due, remindMin, now) else null,
+                start = now
             )
             created = t
             s.copy(tasks = s.tasks + t, nextId = s.nextId + 1)

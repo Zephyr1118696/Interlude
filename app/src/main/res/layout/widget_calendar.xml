@@ -32,13 +32,14 @@
             android:contentDescription="@string/widget_refresh" />
     </LinearLayout>
 
-    <ListView
-        android:id="@+id/w_cal_list"
+    <!-- The Gantt chart is drawn as a bitmap by GanttRenderer. -->
+    <ImageView
+        android:id="@+id/w_cal_chart"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:divider="@null"
-        android:dividerHeight="4dp" />
+        android:scaleType="fitStart"
+        android:contentDescription="@string/widget_calendar_title" />
 
     <TextView
         android:id="@+id/w_cal_empty"

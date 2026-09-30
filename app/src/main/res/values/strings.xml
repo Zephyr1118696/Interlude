@@ -8,5 +8,5 @@
     <string name="widget_refresh">Refresh</string>
     <string name="widget_add_task">Add a task</string>
     <string name="widget_todo_description">Your unfinished tasks, with tap-to-check boxes.</string>
-    <string name="widget_calendar_description">Upcoming deadlines from your important tasks.</string>
+    <string name="widget_calendar_description">A timeline of your important tasks, from when you added them to their deadline.</string>
 </resources>

@@ -18,7 +18,9 @@ data class Task(
     /** Minutes before the deadline to remind, or null for no reminder. */
     val remindMin: Int? = 60,
     val remindAt: Long? = null,
-    val reminded: Boolean = false
+    val reminded: Boolean = false,
+    /** When the task was added. Start of its bar in the Gantt widget. Null for tasks saved before 1.5. */
+    val start: Long? = null
 )
 
 /** A set of apps (package names) that share one daily time limit. */
@@ -95,6 +97,7 @@ fun taskToJson(t: Task): JSONObject = JSONObject().apply {
     t.remindMin?.let { put("remindMin", it) }
     t.remindAt?.let { put("remindAt", it) }
     put("reminded", t.reminded)
+    t.start?.let { put("start", it) }
 }
 
 fun taskFromJson(o: JSONObject): Task = Task(
@@ -105,7 +108,8 @@ fun taskFromJson(o: JSONObject): Task = Task(
     due = o.longOrNull("due"),
     remindMin = o.intOrNull("remindMin"),
     remindAt = o.longOrNull("remindAt"),
-    reminded = o.optBoolean("reminded", false)
+    reminded = o.optBoolean("reminded", false),
+    start = o.longOrNull("start")
 )
 
 fun groupToJson(g: Group): JSONObject = JSONObject().apply {
