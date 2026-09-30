@@ -42,6 +42,8 @@ data class Settings(
     val checkinMin: Int = 10,
     val palette: String = "graphite",
     val mode: String = "system",
+    /** Id of a font in [FontChoices]. */
+    val font: String = "inter",
     /** Show the quiet "guarding" notification (and run as a foreground service where allowed). */
     val keepAlive: Boolean = true
 )
@@ -138,6 +140,7 @@ fun stateToJson(s: AppState): JSONObject = JSONObject().apply {
         put("checkinMin", s.settings.checkinMin)
         put("palette", s.settings.palette)
         put("mode", s.settings.mode)
+        put("font", s.settings.font)
         put("keepAlive", s.settings.keepAlive)
     })
     put("streak", JSONObject().apply {
@@ -175,6 +178,7 @@ fun stateFromJson(o: JSONObject): AppState {
             checkinMin = so.optInt("checkinMin", d.checkinMin),
             palette = so.optString("palette", d.palette),
             mode = so.optString("mode", d.mode),
+            font = so.optString("font", d.font),
             keepAlive = so.optBoolean("keepAlive", d.keepAlive)
         ),
         streak = Streak(

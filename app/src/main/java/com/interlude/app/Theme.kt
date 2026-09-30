@@ -6,6 +6,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
@@ -19,7 +20,8 @@ import androidx.compose.ui.unit.sp
  * Design rules for the whole app:
  *  - Flat colors only. No gradients, no see-through panels, no glow.
  *  - One neutral background, one surface, one thin border, and ONE accent color.
- *  - One font (Inter). Sizes: 12, 14, 16, 20, 28, 48. Spacing in steps of 4.
+ *  - One font at a time (Inter by default; the user picks another in Settings > Font, see Fonts.kt).
+ *    Sizes: 12, 14, 16, 20, 28, 48. Spacing in steps of 4.
  * The only other colors are status tones (ok, warning, bad), which are muted and used for text and small pills.
  */
 
@@ -30,8 +32,8 @@ val Inter = FontFamily(
     Font(R.font.inter_bold, FontWeight.Bold)
 )
 
-private fun style(size: Int, weight: FontWeight, line: Double) = TextStyle(
-    fontFamily = Inter,
+private fun style(family: FontFamily, size: Int, weight: FontWeight, line: Double) = TextStyle(
+    fontFamily = family,
     fontWeight = weight,
     fontSize = size.sp,
     lineHeight = line.em,
@@ -39,22 +41,22 @@ private fun style(size: Int, weight: FontWeight, line: Double) = TextStyle(
 )
 
 /** Line heights are relative (em), so they stay readable at every size. */
-val InterTypography = Typography(
-    displayLarge = style(48, FontWeight.Bold, 1.1),
-    displayMedium = style(48, FontWeight.Bold, 1.1),
-    displaySmall = style(28, FontWeight.Bold, 1.2),
-    headlineLarge = style(28, FontWeight.Bold, 1.2),
-    headlineMedium = style(28, FontWeight.Bold, 1.2),
-    headlineSmall = style(20, FontWeight.SemiBold, 1.25),
-    titleLarge = style(20, FontWeight.SemiBold, 1.25),
-    titleMedium = style(16, FontWeight.SemiBold, 1.35),
-    titleSmall = style(14, FontWeight.SemiBold, 1.35),
-    bodyLarge = style(16, FontWeight.Normal, 1.45),
-    bodyMedium = style(14, FontWeight.Normal, 1.45),
-    bodySmall = style(12, FontWeight.Normal, 1.4),
-    labelLarge = style(14, FontWeight.Medium, 1.3),
-    labelMedium = style(12, FontWeight.Medium, 1.3),
-    labelSmall = style(12, FontWeight.Medium, 1.3)
+fun typographyFor(family: FontFamily): Typography = Typography(
+    displayLarge = style(family, 48, FontWeight.Bold, 1.1),
+    displayMedium = style(family, 48, FontWeight.Bold, 1.1),
+    displaySmall = style(family, 28, FontWeight.Bold, 1.2),
+    headlineLarge = style(family, 28, FontWeight.Bold, 1.2),
+    headlineMedium = style(family, 28, FontWeight.Bold, 1.2),
+    headlineSmall = style(family, 20, FontWeight.SemiBold, 1.25),
+    titleLarge = style(family, 20, FontWeight.SemiBold, 1.25),
+    titleMedium = style(family, 16, FontWeight.SemiBold, 1.35),
+    titleSmall = style(family, 14, FontWeight.SemiBold, 1.35),
+    bodyLarge = style(family, 16, FontWeight.Normal, 1.45),
+    bodyMedium = style(family, 14, FontWeight.Normal, 1.45),
+    bodySmall = style(family, 12, FontWeight.Normal, 1.4),
+    labelLarge = style(family, 14, FontWeight.Medium, 1.3),
+    labelMedium = style(family, 12, FontWeight.Medium, 1.3),
+    labelSmall = style(family, 12, FontWeight.Medium, 1.3)
 )
 
 /** One accent, in a light and a dark version. Muted on purpose. */
@@ -109,8 +111,9 @@ fun tone(kind: String, dark: Boolean): Tone = when (kind) {
 }
 
 @Composable
-fun InterludeTheme(palette: String, mode: String, content: @Composable () -> Unit) {
+fun InterludeTheme(palette: String, mode: String, font: String = "inter", content: @Composable () -> Unit) {
     val p = paletteOf(palette)
+    val typography = remember(font) { typographyFor(fontOf(font).family) }
     val scheme = if (isDarkMode(mode)) {
         val bg = Color(0xFF131312)
         val surface = Color(0xFF1C1C1A)
@@ -162,5 +165,5 @@ fun InterludeTheme(palette: String, mode: String, content: @Composable () -> Uni
             surfaceContainerHigh = surface, surfaceContainerHighest = raised
         )
     }
-    MaterialTheme(colorScheme = scheme, typography = InterTypography, content = content)
+    MaterialTheme(colorScheme = scheme, typography = typography, content = content)
 }

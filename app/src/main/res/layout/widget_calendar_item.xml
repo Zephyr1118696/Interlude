@@ -11,11 +11,15 @@
     android:paddingTop="8dp"
     android:paddingBottom="8dp">
 
-    <View
+    <!-- Must be an ImageView, not a plain View: RemoteViews refuses to inflate android.view.View,
+         which leaves the whole widget list stuck on "loading". -->
+    <ImageView
         android:id="@+id/w_cal_bar"
         android:layout_width="4dp"
         android:layout_height="28dp"
-        android:background="@drawable/widget_bar" />
+        android:src="@drawable/widget_bar"
+        android:scaleType="fitXY"
+        android:importantForAccessibility="no" />
 
     <LinearLayout
         android:layout_width="0dp"

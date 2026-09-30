@@ -643,6 +643,45 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit) {
         }
 
         Gap(24)
+        SectionTitle("Font")
+        Gap(8)
+        AppCard {
+            Column {
+                Text(
+                    "Changes the text everywhere in Interlude, including the pause window. Home-screen widgets keep your phone's font.",
+                    fontSize = 14.sp, color = c.onSurfaceVariant
+                )
+                Gap(12)
+                val currentFont = fontOf(s.font).id
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FontChoices.forEach { f ->
+                        val sel = currentFont == f.id
+                        val shape = RoundedCornerShape(12.dp)
+                        Row(
+                            Modifier.fillMaxWidth().clip(shape)
+                                .border(if (sel) 2.dp else 1.dp, if (sel) c.primary else c.outline, shape)
+                                .clickable { Store.setSettings { it.copy(font = f.id) } }
+                                .padding(if (sel) 11.dp else 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(f.label, fontFamily = f.family, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                                Text(f.vibe, fontFamily = f.family, fontSize = 14.sp, color = c.onSurfaceVariant)
+                                Gap(4)
+                                Text(FONT_SAMPLE, fontFamily = f.family, fontSize = 16.sp, color = c.onSurface)
+                            }
+                            Box(
+                                Modifier.size(20.dp).clip(CircleShape)
+                                    .background(if (sel) c.primary else Color.Transparent)
+                                    .border(2.dp, if (sel) c.primary else c.outline, CircleShape)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Gap(24)
         SectionTitle("Keep Interlude running")
         Gap(8)
         AppCard {

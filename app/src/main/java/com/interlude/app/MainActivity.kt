@@ -81,7 +81,7 @@ fun InterludeRoot(resumeTick: Int) {
         if (perms.accessibility && !st.consent && !showPerms) askConsent = true
     }
 
-    InterludeTheme(effectivePalette(st), st.settings.mode) {
+    InterludeTheme(effectivePalette(st), st.settings.mode, st.settings.font) {
         val c = MaterialTheme.colorScheme
         Surface(Modifier.fillMaxSize(), color = c.background) {
             if (showPerms) {
