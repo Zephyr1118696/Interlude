@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         Store.ensureDay()
         Guardian.check(this)
+        Guardian.ensureStatus(this)
         // Returning from an Android settings page: re-check the permissions.
         resumeTick.intValue = resumeTick.intValue + 1
     }

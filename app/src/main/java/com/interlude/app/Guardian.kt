@@ -50,6 +50,7 @@ object Guardian {
             Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             FLAGS
         )
+        val dismissed = PendingIntent.getBroadcast(ctx, 8, Intent(ctx, StatusDismissReceiver::class.java), FLAGS)
         return Notification.Builder(ctx, CH_STATUS)
             .setSmallIcon(R.drawable.ic_stat_interlude)
             .setContentTitle("Interlude is on")
@@ -57,7 +58,27 @@ object Guardian {
             .setOngoing(true)
             .setShowWhen(false)
             .setContentIntent(open)
+            // Android 14 and newer let people swipe this away even though it is "ongoing".
+            // If that happens we are told here and put it straight back (see StatusDismissReceiver).
+            .setDeleteIntent(dismissed)
             .build()
+            .also { it.flags = it.flags or Notification.FLAG_NO_CLEAR or Notification.FLAG_ONGOING_EVENT }
+    }
+
+    /**
+     * Puts the status notification back if the guard is running but the notification is gone.
+     * It only shows while the guard is really on, so "Interlude is on" is never shown by mistake.
+     */
+    fun ensureStatus(ctx: Context, force: Boolean = false) {
+        try {
+            if (!Store.state.value.settings.keepAlive) return
+            val service = GuardService.instance ?: return
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            // force: the user just swiped it away, and Android may still list it for a moment.
+            if (force || nm.activeNotifications.none { it.id == ID_STATUS }) service.applyKeepAlive()
+        } catch (e: Exception) {
+            // Best effort. The guard itself does not depend on the notification.
+        }
     }
 
     fun cancelStatus(ctx: Context) {
@@ -126,6 +147,15 @@ class WatchdogReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Store.init(ctx)
         Guardian.check(ctx)
+        Guardian.ensureStatus(ctx)
         Guardian.scheduleWatchdog(ctx)
+    }
+}
+
+/** Runs when the user swipes the "Interlude is on" notification away. It comes straight back. */
+class StatusDismissReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        Store.init(ctx)
+        Guardian.ensureStatus(ctx, force = true)
     }
 }

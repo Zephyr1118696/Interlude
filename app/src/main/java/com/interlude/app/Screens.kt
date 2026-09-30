@@ -688,7 +688,7 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit) {
             Column {
                 SwitchRow(
                     "Status notification",
-                    "Shows a small notification while Interlude is on. It helps some phones keep it running. If Android turns Accessibility off, Interlude tells you.",
+                    "Shows a small notification while Interlude is on. It helps some phones keep it running, and it comes back if you swipe it away. Turn this off to remove it. If Android turns Accessibility off, Interlude tells you.",
                     s.keepAlive
                 ) { on ->
                     Store.setSettings { it.copy(keepAlive = on) }
