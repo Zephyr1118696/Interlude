@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -192,18 +193,10 @@ fun PermissionsScreen(perms: PermState, onRefresh: () -> Unit, onDone: () -> Uni
         }
         Spacer(Modifier.height(12.dp))
 
-        AppCard {
-            Column {
-                Text("Accessibility switch greyed out?", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "On Android 13 and newer, an app installed from a file cannot use Accessibility until you allow it. Open app settings, tap the three dots at the top right, choose Allow restricted settings, then try again. Android 12 does not need this.",
-                    fontSize = 14.sp, color = c.onSurfaceVariant
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedButton(onClick = { ctx.open(Perms.appDetailsIntent(ctx)) }) { Text("Open app settings") }
-            }
-        }
+        RestrictedHelp(
+            onOpenAccessibility = { ctx.open(Perms.accessibilityIntent()) },
+            onOpenApps = { ctx.open(Perms.allAppsIntent()) }
+        )
 
         Spacer(Modifier.height(24.dp))
         Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
@@ -229,5 +222,42 @@ fun PermissionsScreen(perms: PermState, onRefresh: () -> Unit, onDone: () -> Uni
             },
             onDecline = { showConsent = false }
         )
+    }
+}
+
+/**
+ * Help for Android 13 and newer, which blocks Accessibility for apps installed from a file until the user allows it.
+ * The "Allow restricted settings" menu only appears after Android has blocked the user once, and it can be missing if App info is
+ * reached through a link from inside the app. So the steps send people to Android's own list of apps, not to this app's page.
+ */
+@Composable
+fun RestrictedHelp(onOpenAccessibility: () -> Unit, onOpenApps: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    AppCard {
+        Column {
+            Text("Accessibility won't turn on?", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "On Android 13 and newer, an app installed from a file is blocked until you allow it. Android 12 and older don't need this.",
+                fontSize = 14.sp, color = c.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
+            listOf(
+                "Open Accessibility and tap Interlude's switch once. Android shows a Restricted setting message. Close it.",
+                "Open Apps in Settings and choose Interlude from the list.",
+                "Tap the three dots at the top right, then Allow restricted settings.",
+                "Go back to Accessibility and turn Interlude on."
+            ).forEachIndexed { i, text ->
+                Row(Modifier.padding(bottom = 6.dp)) {
+                    Text("${i + 1}", fontSize = 14.sp, color = c.onSurfaceVariant, modifier = Modifier.width(22.dp))
+                    Text(text, fontSize = 14.sp, color = c.onSurface)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onOpenAccessibility) { Text("Accessibility") }
+                OutlinedButton(onClick = onOpenApps) { Text("Apps in Settings") }
+            }
+        }
     }
 }

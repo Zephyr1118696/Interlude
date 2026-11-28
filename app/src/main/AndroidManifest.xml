@@ -83,7 +83,7 @@
 
         <receiver
             android:name=".BootReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
@@ -105,6 +105,25 @@
         </receiver>
         <service
             android:name=".TodoRemoteViewsService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <!-- Home-screen widget: routine tasks over the last 7 days, with the streak -->
+        <receiver
+            android:name=".RoutineWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.interlude.app.widget.ROUTINE_TOGGLE" />
+                <action android:name="com.interlude.app.widget.ROUTINE_REFRESH" />
+                <action android:name="com.interlude.app.widget.ROUTINE_MIDNIGHT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_routine_info" />
+        </receiver>
+        <service
+            android:name=".RoutineRemoteViewsService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
 

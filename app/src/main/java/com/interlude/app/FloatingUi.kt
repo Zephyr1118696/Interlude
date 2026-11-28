@@ -2,6 +2,15 @@
 
 package com.interlude.app
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -25,6 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -58,7 +68,8 @@ data class FloatParams(
     val pkg: String = "",
     val groupId: Long = -1L,
     val mult: Int = 1,
-    val launchId: Int = 0
+    val launchId: Int = 0,
+    val sinceCheck: Int = 0
 )
 
 @Composable
@@ -74,8 +85,146 @@ fun FloatingRoot(
         LaunchedEffect(p.launchId) { onClose() }
         return
     }
+    val ctx = LocalContext.current
+    val appName = remember(p.launchId, p.pkg) { appLabel(ctx, p.pkg) }
     key(p.launchId) {
-        FloatingCard(p, g, st, onContinue, onClose, onFrozen)
+        // A reminder comes first on a time check only: a custom line, or the default one about
+        // how long the app has been used without closing. Empty means none.
+        val reminder = if (p.mode == MODE_CHECKIN) {
+            when (cleanReminder(g.reminder)) {
+                "" -> null
+                DEFAULT_REMINDER -> "You've been using $appName for ${fmtSec(p.sinceCheck.coerceAtLeast(0))} without closing."
+                else -> cleanReminder(g.reminder)
+            }
+        } else null
+        var stage by remember { mutableStateOf(if (reminder != null) 0 else 1) }
+        // Nothing is on screen for the very first frame, so everything can animate in.
+        var entered by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { entered = true }
+        val scrim by animateFloatAsState(if (entered) 0.6f else 0f, tween(250), label = "scrim")
+
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = scrim))) {
+            AnimatedVisibility(
+                visible = entered && stage == 0 && reminder != null,
+                enter = fadeIn(tween(350)) + scaleIn(tween(350), initialScale = 0.96f),
+                exit = fadeOut(tween(180))
+            ) {
+                if (reminder != null) ReminderStage(reminder) { stage = 1 }
+            }
+            // The wait only starts once the card appears: its timer starts when the card is first shown.
+            AnimatedVisibility(
+                visible = entered && stage == 1,
+                enter = fadeIn(tween(250)) + slideInVertically(tween(250)) { it / 16 }
+            ) {
+                if (p.mode == MODE_SLEEP) SleepCard(st, onContinue, onClose)
+                else FloatingCard(p, g, st, onContinue, onClose, onFrozen)
+            }
+        }
+    }
+}
+
+/** How long the reminder stays before the wait begins. */
+private const val REMINDER_MS = 2000
+
+/**
+ * The reminder the user wrote for the group: a short pause before the wait. It moves on by itself after about
+ * two seconds, or sooner on a tap anywhere. A thin line empties to show the time left.
+ */
+@Composable
+private fun ReminderStage(text: String, onDone: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(24.dp)
+    var running by remember { mutableStateOf(false) }
+    val left by animateFloatAsState(if (running) 0f else 1f, tween(REMINDER_MS, easing = LinearEasing), label = "reminder")
+    LaunchedEffect(Unit) {
+        running = true
+        delay(REMINDER_MS.toLong())
+        onDone()
+    }
+    Box(
+        Modifier.fillMaxSize().systemBarsPadding().padding(24.dp)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Continue") { onDone() },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(c.background)
+                .border(1.dp, c.outline, shape).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(text, fontSize = 24.sp, fontWeight = FontWeight.Medium, color = c.onSurface, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(20.dp))
+            Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(c.outline)) {
+                Box(Modifier.fillMaxWidth(left).fillMaxHeight().background(c.primary))
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Tap to continue", fontSize = 12.sp, color = c.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * The sleep screen (Sleep mode, Block): dim and calm. It is always dark, whatever the app's theme, because it is for the night.
+ * "Back to sleep" goes home. "Open anyway" starts a long wait (set in Settings), then the app opens and the streak breaks.
+ * Every time one of the group's apps opens, this comes back.
+ */
+@Composable
+private fun SleepCard(st: AppState, onContinue: (Boolean) -> Unit, onClose: () -> Unit) {
+    val now = rememberNow()
+    val total = st.settings.sleepWaitSec.coerceAtLeast(1)
+    var waiting by remember { mutableStateOf(false) }
+    var left by remember { mutableIntStateOf(total) }
+    LaunchedEffect(waiting) {
+        if (waiting) {
+            left = total
+            while (left > 0) {
+                delay(1000)
+                left -= 1
+            }
+        }
+    }
+    val ready = waiting && left <= 0
+    val ink = Color(0xFFECEBE6)
+    val muted = Color(0xFF8E8D88)
+    val bg = Color(0xFF0E0E10)
+    val track = Color(0xFF2A2A2D)
+    val light = Color(0xFFCFCEC8)
+
+    Box(
+        Modifier.fillMaxSize().background(bg.copy(alpha = 0.96f)).systemBarsPadding().padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!waiting) {
+                Text(Schedule.timeText(now), fontSize = 48.sp, fontWeight = FontWeight.Bold, color = ink)
+                Spacer(Modifier.height(8.dp))
+                Text("Time to sleep", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = ink)
+                Text("Wake time " + Sleep.timeText(st.settings.wakeMin), fontSize = 14.sp, color = muted)
+            } else {
+                Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val sw = 6.dp.toPx()
+                        val topLeft = Offset(sw / 2, sw / 2)
+                        val arc = Size(size.width - sw, size.height - sw)
+                        drawArc(track, -90f, 360f, false, topLeft, arc, style = Stroke(sw))
+                        drawArc(light, -90f, 360f * left / total, false, topLeft, arc, style = Stroke(sw, cap = StrokeCap.Round))
+                    }
+                    Text("$left", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = ink)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(if (ready) "Ready" else "Opening in ${left}s", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = ink)
+                Text("This breaks your streak.", fontSize = 14.sp, color = muted)
+            }
+            Spacer(Modifier.height(28.dp))
+            Button(onClick = onClose, colors = ButtonDefaults.buttonColors(containerColor = light, contentColor = bg)) {
+                Text("Back to sleep")
+            }
+            Spacer(Modifier.height(8.dp))
+            when {
+                ready -> TextButton(onClick = { onContinue(false) }) { Text("Open", color = ink) }
+                waiting -> TextButton(onClick = { waiting = false }) { Text("Cancel", color = muted) }
+                else -> TextButton(onClick = { waiting = true }) { Text("Open anyway", color = muted) }
+            }
+        }
     }
 }
 
@@ -128,8 +277,13 @@ private fun FloatingCard(
     // Was the group already over its limit when this window opened?
     val over = remember(p.launchId) { mode == MODE_OPEN && g.isOver }
 
-    /* The wait: base seconds, plus seconds for each unfinished routine or important task, times any doubling. */
-    val raw = st.rawWaitSec()
+    /*
+     * The wait: base seconds, plus seconds for each task that is adding time, times any doubling.
+     * Tasks are judged at the moment the window opened, so a task whose time passes mid-wait
+     * does not stretch a countdown you are already watching.
+     */
+    val openedAt = remember(p.launchId) { System.currentTimeMillis() }
+    val raw = st.rawWaitSec(g, openedAt)
     val total = minOf(MAX_WAIT, raw * p.mult)
     var elapsed by remember { mutableIntStateOf(0) }
     val totalNow by rememberUpdatedState(total)
@@ -143,8 +297,10 @@ private fun FloatingCard(
     val el = minOf(elapsed, total)
     val rem = maxOf(0, total - el)
     val ready = rem == 0
-    val counted = st.countedTasks().size
-    val per = st.settings.perTaskSec * p.mult
+    val counted = st.countedTasks(openedAt).size
+    // Today's list: routines that don't come up today are left out.
+    val listedTasks = st.tasks.filter { Schedule.listedToday(it, openedAt) }
+    val per = g.perTaskSec * p.mult
 
     var showAdd by remember { mutableStateOf(false) }
     var showFreeze by remember { mutableStateOf(false) }
@@ -153,7 +309,8 @@ private fun FloatingCard(
     val limit = g.limitSec
     val cardShape = RoundedCornerShape(24.dp)
 
-    Box(Modifier.fillMaxSize().background(Color(0x99000000)).systemBarsPadding().imePadding().padding(12.dp)) {
+    // The dark scrim behind the card is drawn by FloatingRoot, so it stays put while the stages change.
+    Box(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(12.dp)) {
         Column(
             Modifier.fillMaxSize().clip(cardShape).background(c.background).border(1.dp, c.outline, cardShape)
         ) {
@@ -179,11 +336,18 @@ private fun FloatingCard(
                             else "You've used ${fmtUsed(g.usedSec)} of ${fmtHM(limit)} in ${g.name} today."
                         MODE_BLOCKED -> "You used all your ${g.name} time today. $appName is blocked until tomorrow."
                         MODE_TIMESUP -> "You used all your ${g.name} time today, so $appName was closed. " +
-                            (if (st.settings.strict) "It stays blocked until tomorrow." else "Opening it again breaks your streak.")
+                            (if (g.strict) "It stays blocked until tomorrow." else "Opening it again breaks your streak.")
                         else -> "You opened $appName."
                     },
                     fontSize = 14.sp, color = c.onSurfaceVariant
                 )
+                // Sleep mode, Count double: say so, so the faster clock isn't a surprise.
+                if (g.sleep == Sleep.Mode.DOUBLE && !Sleep.exempt(p.pkg, defaultDialerPackage(ctx), ctx.packageName) &&
+                    Sleep.isActive(st.settings.sleepPlan(), openedAt)
+                ) {
+                    Spacer(Modifier.height(4.dp))
+                    Text("Sleep time: your time here counts double.", fontSize = 14.sp, color = c.onSurfaceVariant)
+                }
 
                 /* Countdown */
                 if (waiting) {
@@ -195,8 +359,8 @@ private fun FloatingCard(
                             small = !ready && rem >= 60
                         )
                         Spacer(Modifier.height(8.dp))
-                        val b = st.settings.baseSec
-                        val pt = st.settings.perTaskSec
+                        val b = g.baseSec
+                        val pt = g.perTaskSec
                         var calc = "${b}s base"
                         if (counted > 0) calc += " + ${plural(counted, "task")} \u00d7 ${pt}s"
                         calc += " = ${raw}s"
@@ -262,7 +426,7 @@ private fun FloatingCard(
                         if (st.streak.brokenToday) "day streak (broken today)" else "day streak",
                         Modifier.weight(1f)
                     )
-                    Stat("${st.tasks.count { it.done }}/${st.tasks.size}", "tasks done", Modifier.weight(1f))
+                    Stat("${listedTasks.count { it.done }}/${listedTasks.size}", "tasks done", Modifier.weight(1f))
                 }
 
                 /* Tasks */
@@ -272,12 +436,12 @@ private fun FloatingCard(
                         Column {
                             Text(
                                 if (counted > 0) "Finish a task to cut ${per}s off the wait"
-                                else if (st.tasks.isNotEmpty()) "No tasks are adding time" else "No tasks yet",
+                                else if (listedTasks.isNotEmpty()) "No tasks are adding time" else "No tasks yet",
                                 fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface
                             )
                             Spacer(Modifier.height(12.dp))
                             val order = compareBy<Task>({ it.cat.order }, { it.due ?: Long.MAX_VALUE }, { it.id })
-                            val list = st.tasks.filter { !it.done }.sortedWith(order) + st.tasks.filter { it.done }.sortedWith(order)
+                            val list = listedTasks.filter { !it.done }.sortedWith(order) + listedTasks.filter { it.done }.sortedWith(order)
                             if (list.isEmpty()) {
                                 Text("With no tasks, the wait is just the base time.", fontSize = 14.sp, color = c.onSurfaceVariant)
                             } else {
@@ -286,7 +450,12 @@ private fun FloatingCard(
                                         TaskRow(
                                             task = t, now = now, colors = mainTaskColors(),
                                             onToggle = { Store.toggleTask(ctx, t.id) },
-                                            note = if (t.cat == Cat.OPTIONAL && !t.done) "Adds no time" else null
+                                            note = when {
+                                                t.done -> null
+                                                t.cat == Cat.OPTIONAL -> "Adds no time"
+                                                // Scheduled and not started yet: say when it will start to count.
+                                                else -> Schedule.countsFrom(t, openedAt)?.let { "Adds time from " + fmtAbs(it, openedAt) }
+                                            }
                                         )
                                     }
                                 }
@@ -302,8 +471,8 @@ private fun FloatingCard(
                                 modifier = Modifier.clickable { showAdd = !showAdd }.padding(vertical = 8.dp)
                             )
                             if (showAdd) {
-                                AddTaskForm(listOf(Cat.IMPORTANT, Cat.OPTIONAL), mainFormColors()) { name, cat, due, remind ->
-                                    Store.addTask(ctx, name, cat, due, remind)
+                                AddTaskForm(listOf(Cat.IMPORTANT, Cat.OPTIONAL), mainFormColors()) { name, cat, plan ->
+                                    Store.addTask(ctx, name, cat, plan.due, plan.remindMin, plan.startBy, plan.routineAt, plan.repeatMask)
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Text(

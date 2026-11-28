@@ -15,7 +15,7 @@ in the same spirit and check Google's help text.
       for the direct-APK build.
 - [ ] I could not download or compile-check `Billing.kt` in this environment, since Google's Maven repository
       was not reachable. Build it in Android Studio first and send me any red errors.
-- [ ] New home-screen widgets (Tasks, Deadlines) don't need extra Play Store setup, but you can mention them
+- [ ] New home-screen widgets (Tasks, Routines, Deadlines) don't need extra Play Store setup, but you can mention them
       in the store description ("includes home-screen widgets").
 
 ## 0. Before you start (version 1.2 additions)
@@ -69,7 +69,7 @@ What it does
 - Limits: when the time runs out, the app closes. With strict blocking on, it stays closed until tomorrow. With it off, opening it again breaks your streak and doubles the wait.
 - Tasks: routine (repeat every day), important (with a deadline and reminder) and optional. Optional tasks add no wait.
 - Streak: a day counts if you stay within your limits. Using Freeze, which turns the pauses off for 15 to 60 minutes, resets it to 0.
-- A calendar of your deadlines, and two home-screen widgets: one for tasks, one for deadlines.
+- A calendar of your deadlines, and three home-screen widgets: Tasks, Routines and Deadlines.
 - Colors: five free accents, light, dark or system.
 
 Your data

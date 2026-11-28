@@ -4,6 +4,17 @@ package com.interlude.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,16 +93,31 @@ private fun StatusPill(text: String, kind: String) {
     }
 }
 
+/** The ring's amber: tasks that are adding waiting time right now. Brighter than the "warn" text tone so it stands apart from a dark accent. */
+private val CountingLight = Color(0xFFB7861E)
+private val CountingDark = Color(0xFFD2B463)
+
+/**
+ * The Dashboard: mostly graphics. What goes where is decided in [DashboardModel] (tested); this only draws it.
+ * Tapping the task ring opens Tasks, and tapping a group opens Apps.
+ */
 @Composable
-fun DashboardScreen(st: AppState, needsSetup: Boolean, onSetup: () -> Unit) {
+fun DashboardScreen(
+    st: AppState,
+    needsSetup: Boolean,
+    onSetup: () -> Unit,
+    onOpenTasks: () -> Unit,
+    onOpenApps: () -> Unit
+) {
     val now = rememberNow()
     var showFreeze by remember { mutableStateOf(false) }
     val frozen = st.freezeUntil > now
     val c = MaterialTheme.colorScheme
     val dark = isDarkColors()
+    val shape = RoundedCornerShape(16.dp)
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        ScreenTitle("Dashboard", "Your streak and today at a glance.")
+        ScreenTitle("Dashboard")
         if (!needsSetup || st.supporter) {
             Gap(12)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -119,127 +145,248 @@ fun DashboardScreen(st: AppState, needsSetup: Boolean, onSetup: () -> Unit) {
             Button(onClick = onSetup, modifier = Modifier.fillMaxWidth()) { Text("Turn on permissions") }
         }
 
-        Gap(24)
-        AppCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("${st.streak.current}", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
-                    Text("day streak", fontSize = 14.sp, color = c.onSurfaceVariant)
-                }
-                Spacer(Modifier.width(18.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    when {
-                        frozen -> StatusPill("Frozen", "neutral")
-                        st.streak.brokenToday -> StatusPill("Streak broken today", "bad")
-                        else -> StatusPill("On track today", "ok")
-                    }
-                    Text(
-                        if (st.streak.brokenToday) st.streak.reason + ". It starts again tomorrow."
-                        else "A day counts at midnight if you stay within your limits.",
-                        fontSize = 14.sp, color = c.onSurfaceVariant
-                    )
-                    Text("Best: " + plural(st.streak.best, "day"), fontSize = 14.sp, color = c.onSurfaceVariant)
-                }
-            }
-        }
-
         if (frozen) {
             Gap(12)
-            val bg = c.surfaceVariant
-            val fg = c.onSurface
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(bg).padding(16.dp),
+                Modifier.fillMaxWidth().clip(shape).background(c.surfaceVariant).padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Frozen", fontWeight = FontWeight.SemiBold, color = fg)
-                    Text(fmtDuration(st.freezeUntil - now) + " left. Apps open with no pause.", fontSize = 14.sp, color = fg)
-                }
-                TextButton(onClick = { Store.unfreeze() }) { Text("Unfreeze", color = fg) }
+                Text("Frozen \u00b7 " + fmtDuration(st.freezeUntil - now) + " left", color = c.onSurface, modifier = Modifier.weight(1f))
+                TextButton(onClick = { Store.unfreeze() }) { Text("Unfreeze", color = c.onSurface) }
             }
         }
 
+        /* Tasks: the ring is the hero. Tap it to open the Tasks tab. */
         Gap(12)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val doneN = st.tasks.count { it.done }
-            listOf(
-                "Interruptions" to st.pauses.toString(),
-                "Closed instead" to st.closed.toString(),
-                "Tasks done" to "$doneN/${st.tasks.size}"
-            ).forEach { (label, value) ->
-                Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.surface)
-                        .border(1.dp, c.outline, RoundedCornerShape(14.dp)).padding(12.dp)
-                ) {
-                    Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
-                    Text(label, fontSize = 14.sp, color = c.onSurfaceVariant)
+        val ring = DashboardModel.tasks(st.tasks, now)
+        val counting = if (dark) CountingDark else CountingLight
+        AppCard(Modifier.clip(shape).clickable(onClickLabel = "Open tasks") { onOpenTasks() }.tourTarget("ring")) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TaskRing(ring, counting, Modifier.size(112.dp))
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f)) {
+                        when {
+                            ring.total == 0 && ring.optionalTotal == 0 ->
+                                Text("No tasks yet", fontSize = 14.sp, color = c.onSurfaceVariant)
+                            ring.counting.isNotEmpty() -> {
+                                Text("Still counting", fontSize = 12.sp, color = c.onSurfaceVariant)
+                                ring.counting.take(3).forEach { t ->
+                                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(10.dp).clip(CircleShape).background(counting))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(t.name, fontSize = 14.sp, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                                if (ring.counting.size > 3) {
+                                    Text("+${ring.counting.size - 3} more", fontSize = 12.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                                }
+                            }
+                            ring.total > 0 -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.Check, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    if (ring.done == ring.total) "All done" else "Nothing adding time",
+                                    fontSize = 14.sp, color = c.onSurfaceVariant
+                                )
+                            }
+                        }
+                        if (ring.optionalTotal > 0) {
+                            Text(
+                                "Optional ${ring.optionalDone}/${ring.optionalTotal}",
+                                fontSize = 12.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)
+                            )
+                        }
+                    }
+                }
+                if (ring.total > 0) {
+                    Gap(12)
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        LegendDot(c.primary, "Done")
+                        LegendDot(counting, "Adding time")
+                        LegendDot(c.outline, "Later")
+                    }
                 }
             }
         }
 
-        Gap(24)
-        SectionTitle("Usage today")
-        Gap(8)
+        /* Groups: one bar each, and the wait you would get right now. Tap a group to open Apps. */
+        Gap(12)
         AppCard {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (st.groups.isEmpty()) {
-                    Text("No groups yet. Add one in the Apps tab.", color = c.onSurfaceVariant, fontSize = 14.sp)
+                    Text(
+                        "No groups yet", fontSize = 14.sp, color = c.onSurfaceVariant,
+                        modifier = Modifier.clickable(onClickLabel = "Open apps") { onOpenApps() }
+                    )
                 }
-                st.groups.forEach { g -> UsageBlock(g, showName = true) }
+                st.groups.forEach { g ->
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Open apps") { onOpenApps() }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(g.name, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                            Spacer(Modifier.width(8.dp))
+                            Text("${st.rawWaitSec(g, now)}s wait", fontSize = 12.sp, color = c.onSurfaceVariant)
+                            Spacer(Modifier.weight(1f))
+                            val limit = g.limitSec
+                            Text(
+                                when {
+                                    limit == null -> fmtUsed(g.usedSec)
+                                    g.isOver -> "Over"
+                                    else -> fmtUsed(g.usedSec) + " of " + fmtHM(limit)
+                                },
+                                fontSize = 12.sp,
+                                color = if (g.isOver) tone("bad", dark).fg else c.onSurfaceVariant
+                            )
+                        }
+                        DashboardModel.usedFraction(g)?.let { f ->
+                            Gap(6)
+                            UsageBar(f, g.isOver, c.surfaceVariant, c.primary, c.error)
+                        }
+                    }
+                }
             }
         }
 
-        Gap(24)
-        SectionTitle("Last 7 days")
-        Gap(8)
+        /* Streak: the number, your best, and the last seven days as dots. */
+        Gap(12)
         AppCard {
-            val hist = st.streak.history.takeLast(7)
-            val slots: List<DayRec?> = List<DayRec?>(7 - hist.size) { null } + hist
-            Row(Modifier.fillMaxWidth()) {
-                slots.forEach { h ->
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        val ok = h?.ok == true
-                        val bg = when {
-                            h == null -> Color.Transparent
-                            ok -> c.primary
-                            else -> tone("bad", dark).bg
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                painterResource(R.drawable.ic_flame), contentDescription = null,
+                                tint = if (st.streak.current > 0) c.primary else c.onSurfaceVariant,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("${st.streak.current}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
                         }
-                        val fg = when {
-                            ok -> c.onPrimary
-                            else -> tone("bad", dark).fg
-                        }
-                        Box(
-                            Modifier.size(34.dp).clip(CircleShape).background(bg)
-                                .border(if (h == null) 1.5.dp else 0.dp, if (h == null) c.outline else Color.Transparent, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (h != null) Text(if (ok) "\u2713" else "\u00d7", fontWeight = FontWeight.Bold, color = fg)
-                        }
-                        Text(h?.label ?: "\u2013", fontSize = 12.sp, color = c.onSurfaceVariant)
+                        Text("Best ${st.streak.best}", fontSize = 12.sp, color = c.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    val todayLabel = java.time.LocalDate.now().dayOfWeek
+                        .getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        DashboardModel.streakDays(st.streak.history, todayLabel, st.streak.brokenToday).forEach { DayDot(it) }
                     }
                 }
+                if (st.streak.brokenToday && st.streak.reason.isNotBlank()) {
+                    Gap(8)
+                    Text(st.streak.reason, fontSize = 12.sp, color = c.onSurfaceVariant)
+                }
+            }
+        }
+
+        /* Pauses: how many ended with you closing the app instead. */
+        Gap(12)
+        AppCard {
+            Column {
+                Row {
+                    Text(if (st.pauses == 0) "No pauses yet" else plural(st.pauses, "pause"), color = c.onSurface)
+                    Spacer(Modifier.weight(1f))
+                    if (st.pauses > 0) Text("${st.closed} closed instead", fontSize = 12.sp, color = c.onSurfaceVariant)
+                }
+                Gap(6)
+                UsageBar(DashboardModel.closedShare(st.pauses, st.closed), false, c.surfaceVariant, c.primary, c.error)
             }
         }
 
         if (!frozen) {
-            Gap(24)
+            Gap(12)
             AppCard {
-                Column {
-                    Text("Freeze interruptions", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = c.onSurface)
-                    Gap(4)
-                    Text(
-                        "Need an app right now? Guarded apps open with no pause for a while. Your streak resets to 0.",
-                        fontSize = 14.sp, color = c.onSurfaceVariant
-                    )
-                    Gap(12)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Freeze interruptions", fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                        InfoButton("Need an app right now? Guarded apps open with no pause for a while. Your streak resets to 0.")
+                    }
                     OutlinedButton(onClick = { showFreeze = true }) { Text("Freeze") }
                 }
             }
         }
+        Gap(8)
     }
 
     if (showFreeze) {
         FreezeDialog(onDismiss = { showFreeze = false }, onConfirm = { mins -> Store.freeze(mins); showFreeze = false })
+    }
+}
+
+/** The task ring. One segment per task, or one smooth arc when there are too many. See [DashboardModel.tasks]. */
+@Composable
+private fun TaskRing(t: DashboardModel.Tasks, counting: Color, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    val description = "${t.done} of ${t.total} tasks done" + (if (t.counting.isNotEmpty()) ", ${t.counting.size} adding time" else "")
+    Box(modifier.semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val sw = 10.dp.toPx()
+            val topLeft = Offset(sw / 2, sw / 2)
+            val arc = Size(size.width - sw, size.height - sw)
+            val n = t.segments.size
+            when {
+                n == 0 -> drawArc(c.outline, -90f, 360f, false, topLeft, arc, style = Stroke(sw))
+                t.continuous -> {
+                    drawArc(c.outline, -90f, 360f, false, topLeft, arc, style = Stroke(sw))
+                    val doneSweep = 360f * t.done / t.total
+                    val countSweep = 360f * t.counting.size / t.total
+                    if (countSweep > 0f) drawArc(counting, -90f + doneSweep, countSweep, false, topLeft, arc, style = Stroke(sw))
+                    if (doneSweep > 0f) drawArc(c.primary, -90f, doneSweep, false, topLeft, arc, style = Stroke(sw, cap = StrokeCap.Round))
+                }
+                else -> {
+                    val gap = if (n == 1) 0f else 6f
+                    val step = 360f / n
+                    t.segments.forEachIndexed { i, seg ->
+                        val color = when (seg) {
+                            DashboardModel.Seg.DONE -> c.primary
+                            DashboardModel.Seg.COUNTING -> counting
+                            DashboardModel.Seg.LATER -> c.outline
+                        }
+                        drawArc(color, -90f + i * step + gap / 2f, step - gap, false, topLeft, arc, style = Stroke(sw))
+                    }
+                }
+            }
+        }
+        Text(if (t.total == 0) "\u2013" else "${t.done}/${t.total}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
+    }
+}
+
+@Composable
+private fun LegendDot(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.width(5.dp))
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** One of the seven streak dots: kept, missed, no record yet, today on track (dashed), or today broken. */
+@Composable
+private fun DayDot(slot: DashboardModel.DaySlot) {
+    val c = MaterialTheme.colorScheme
+    val bad = tone("bad", isDarkColors()).fg
+    val isToday = slot.state == DashboardModel.Day.TODAY_ON_TRACK || slot.state == DashboardModel.Day.TODAY_BROKEN
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+            when (slot.state) {
+                DashboardModel.Day.OK ->
+                    Box(Modifier.fillMaxSize().clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Check, contentDescription = "Kept", tint = c.surface, modifier = Modifier.size(14.dp))
+                    }
+                DashboardModel.Day.MISSED, DashboardModel.Day.TODAY_BROKEN ->
+                    Box(Modifier.fillMaxSize().border(1.5.dp, bad, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Close, contentDescription = "Broken", tint = bad, modifier = Modifier.size(12.dp))
+                    }
+                DashboardModel.Day.UNKNOWN -> Box(Modifier.size(6.dp).clip(CircleShape).background(c.outline))
+                DashboardModel.Day.TODAY_ON_TRACK ->
+                    Canvas(Modifier.fillMaxSize()) {
+                        drawCircle(
+                            c.primary, radius = size.minDimension / 2 - 1.dp.toPx(),
+                            style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
+                        )
+                    }
+            }
+        }
+        Text(slot.label, fontSize = 12.sp, color = if (isToday) c.onSurface else c.onSurfaceVariant)
     }
 }
 
@@ -279,7 +426,7 @@ fun TasksScreen(st: AppState) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         ScreenTitle(
             "Tasks",
-            "Each unfinished routine or important task adds time to the wait. Optional tasks add none. Routine tasks can only be added here."
+            "Unfinished tasks add time to the wait. A task with a time adds it only after that time. Optional tasks add none."
         )
         listOf(Cat.IMPORTANT, Cat.ROUTINE, Cat.OPTIONAL).forEach { cat ->
             Gap(24)
@@ -288,8 +435,8 @@ fun TasksScreen(st: AppState) {
                 Spacer(Modifier.weight(1f))
                 Text(
                     when (cat) {
-                        Cat.IMPORTANT -> "One-off. Deadline optional."
-                        Cat.ROUTINE -> "Repeats every day."
+                        Cat.IMPORTANT -> "One-off. Deadline and start time optional."
+                        Cat.ROUTINE -> "Repeats. Time optional."
                         Cat.OPTIONAL -> "One-off. Adds no wait."
                     },
                     fontSize = 12.sp, color = c.onSurfaceVariant, textAlign = TextAlign.End,
@@ -297,13 +444,13 @@ fun TasksScreen(st: AppState) {
                 )
             }
             Gap(8)
-            val list = st.tasks.filter { it.cat == cat }.sortedWith(compareBy<Task>({ it.due ?: Long.MAX_VALUE }, { it.id }))
+            val list = st.tasks.filter { it.cat == cat }.sortedWith(compareBy<Task>({ it.done }, { it.due ?: Long.MAX_VALUE }, { it.id }))
             if (list.isEmpty()) {
                 Text("Nothing here yet.", fontSize = 14.sp, color = c.onSurfaceVariant)
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     list.forEach { t ->
-                        val edit: (() -> Unit)? = if (cat == Cat.IMPORTANT) ({ editing = t }) else null
+                        val edit: (() -> Unit)? = if (cat != Cat.OPTIONAL) ({ editing = t }) else null
                         TaskRow(
                             task = t, now = now, colors = tc,
                             onToggle = { Store.toggleTask(ctx, t.id) },
@@ -320,14 +467,14 @@ fun TasksScreen(st: AppState) {
             Column {
                 Text("Add a task", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = c.onSurface)
                 Gap(8)
-                AddTaskForm(listOf(Cat.ROUTINE, Cat.IMPORTANT, Cat.OPTIONAL), mainFormColors()) { name, cat, due, remind ->
-                    Store.addTask(ctx, name, cat, due, remind)
+                AddTaskForm(listOf(Cat.ROUTINE, Cat.IMPORTANT, Cat.OPTIONAL), mainFormColors()) { name, cat, plan ->
+                    Store.addTask(ctx, name, cat, plan.due, plan.remindMin, plan.startBy, plan.routineAt, plan.repeatMask)
                 }
             }
         }
     }
 
-    editing?.let { t -> EditDueDialog(t, onDismiss = { editing = null }) }
+    editing?.let { t -> EditTaskDialog(t, onDismiss = { editing = null }) }
 }
 
 /* =====================================================================
@@ -339,12 +486,13 @@ fun AppsScreen(st: AppState) {
     val c = MaterialTheme.colorScheme
     var creating by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Group?>(null) }
+    var editPage by remember { mutableStateOf(0) }
     var deleting by remember { mutableStateOf<Group?>(null) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         ScreenTitle(
             "App groups",
-            "Each group shares one daily time limit. Time in any of its apps counts."
+            "Each group has its own limit and rules. Time in any of its apps counts."
         )
         Gap(16)
         if (st.groups.isEmpty()) {
@@ -353,7 +501,7 @@ fun AppsScreen(st: AppState) {
             }
         }
         st.groups.forEach { g ->
-            GroupCard(g, onEdit = { editing = g }, onDelete = { deleting = g })
+            GroupCard(g, onEdit = { editPage = 0; editing = g }, onEditRules = { editPage = 1; editing = g }, onDelete = { deleting = g })
             Gap(8)
         }
         Gap(4)
@@ -361,7 +509,7 @@ fun AppsScreen(st: AppState) {
     }
 
     if (creating) GroupDialog(null, st, onDismiss = { creating = false })
-    editing?.let { g -> GroupDialog(g, st, onDismiss = { editing = null }) }
+    editing?.let { g -> GroupDialog(g, st, startPage = editPage, onDismiss = { editing = null }) }
     deleting?.let { g ->
         AlertDialog(
             onDismissRequest = { deleting = null },
@@ -377,7 +525,7 @@ fun AppsScreen(st: AppState) {
 }
 
 @Composable
-private fun GroupCard(g: Group, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun GroupCard(g: Group, onEdit: () -> Unit, onEditRules: () -> Unit, onDelete: () -> Unit) {
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
     AppCard {
@@ -417,6 +565,13 @@ private fun GroupCard(g: Group, onEdit: () -> Unit, onDelete: () -> Unit) {
                     }
                 }
             }
+            Gap(12)
+            // One short line of this group's rules. Tap it to change them.
+            Text(
+                groupRulesLine(g),
+                fontSize = 14.sp, color = c.onSurfaceVariant,
+                modifier = Modifier.clickable(onClickLabel = "Edit rules") { onEditRules() }
+            )
             Gap(16)
             UsageBlock(g, showName = false)
             Gap(8)
@@ -427,6 +582,19 @@ private fun GroupCard(g: Group, onEdit: () -> Unit, onDelete: () -> Unit) {
 }
 
 private fun clampLimit(v: Int): Int = v.coerceIn(5, 720)
+
+/** "Wait 5s + 5s per task · check every 10 min · strict". Short on purpose. */
+private fun groupRulesLine(g: Group): String {
+    val parts = mutableListOf("Wait ${g.baseSec}s + ${g.perTaskSec}s per task")
+    parts += if (g.checkinMin > 0) "check every ${g.checkinMin} min" else "no time checks"
+    if (g.strict) parts += "strict"
+    when (g.sleep) {
+        Sleep.Mode.BLOCK -> parts += "sleep: block"
+        Sleep.Mode.DOUBLE -> parts += "sleep: x2"
+        Sleep.Mode.OFF -> {}
+    }
+    return parts.joinToString(" \u00b7 ")
+}
 
 @Composable
 private fun LimitEditor(g: Group) {
@@ -446,13 +614,37 @@ private fun LimitEditor(g: Group) {
     }
 }
 
+/** What the Rules page edits. It is only saved to the group when you tap Save. */
+private data class RulesDraft(
+    val baseSec: Int,
+    val perTaskSec: Int,
+    val checkinMin: Int,
+    val strict: Boolean,
+    /** The group's reminder line. Empty means none. Optional, unlike the four rules. */
+    val reminder: String = "",
+    /** What the group does during sleep hours. Off by default. */
+    val sleep: Sleep.Mode = Sleep.Mode.OFF
+)
+
+/**
+ * The numbers a NEW group's Rules page opens with. They are not a default that groups fall back on:
+ * nothing is saved until you finish the Rules page and tap Save, and every group keeps its own copy.
+ */
+private val StartingRules = RulesDraft(baseSec = 5, perTaskSec = 5, checkinMin = 10, strict = false)
+
 @Composable
-private fun GroupDialog(group: Group?, st: AppState, onDismiss: () -> Unit) {
+private fun GroupDialog(group: Group?, st: AppState, startPage: Int = 0, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
+    val creating = group == null
     var name by remember { mutableStateOf(group?.name ?: "") }
     var picked by remember { mutableStateOf(group?.apps ?: emptyList()) }
     var query by remember { mutableStateOf("") }
+    // Page 0 picks the name and apps. Page 1 sets the rules, and every group must have them.
+    var page by remember { mutableStateOf(startPage) }
+    var rules by remember {
+        mutableStateOf(group?.let { RulesDraft(it.baseSec, it.perTaskSec, it.checkinMin, it.strict, it.reminder, it.sleep) } ?: StartingRules)
+    }
     val installed by produceState<List<InstalledApp>?>(initialValue = null) {
         value = withContext(Dispatchers.IO) { loadInstalledApps(ctx) }
     }
@@ -470,73 +662,166 @@ private fun GroupDialog(group: Group?, st: AppState, onDismiss: () -> Unit) {
             color = c.surface
         ) {
             Column(Modifier.padding(18.dp)) {
-                Text(if (group == null) "New app group" else "Edit group", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = c.onSurface)
-                Text(
-                    "An app can be in one group only.",
-                    fontSize = 14.sp, color = c.onSurfaceVariant
-                )
+                Text(if (creating) "New app group" else "Edit group", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = c.onSurface)
+                Gap(8)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Pill("Apps", page == 0, mainPillColors()) { page = 0 }
+                    Pill("Rules", page == 1, mainPillColors()) { page = 1 }
+                }
                 Gap(12)
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { if (it.length <= 24) name = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Group name") },
-                    placeholder = { Text("For example, Social") }
-                )
-                Gap(8)
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Search your apps") }
-                )
-                Gap(8)
-                Box(Modifier.weight(1f)) {
-                    if (installed == null) {
-                        Text("Loading your apps\u2026", color = c.onSurfaceVariant, modifier = Modifier.padding(8.dp))
-                    } else if (shown.isEmpty()) {
-                        Text("No apps match.", color = c.onSurfaceVariant, modifier = Modifier.padding(8.dp))
-                    } else {
-                        LazyColumn(Modifier.fillMaxSize()) {
-                            items(shown, key = { it.pkg }) { app ->
-                                val owner = takenBy[app.pkg]
-                                val locked = owner != null
-                                val on = app.pkg in picked
-                                Row(
-                                    Modifier.fillMaxWidth()
-                                        .clickable(enabled = !locked) { picked = if (on) picked - app.pkg else picked + app.pkg }
-                                        .padding(vertical = 8.dp, horizontal = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    AppIcon(app.pkg, 36.dp)
-                                    Spacer(Modifier.width(12.dp))
-                                    Text(
-                                        app.label,
-                                        modifier = Modifier.weight(1f),
-                                        color = if (locked) c.onSurfaceVariant else c.onSurface,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    if (locked) Text("In $owner", fontSize = 14.sp, color = c.onSurfaceVariant)
-                                    else CheckCircle(on, c.onSurfaceVariant) { picked = if (on) picked - app.pkg else picked + app.pkg }
+
+                if (page == 0) {
+                    Text(
+                        "An app can be in one group only.",
+                        fontSize = 14.sp, color = c.onSurfaceVariant
+                    )
+                    Gap(12)
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { if (it.length <= 24) name = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Group name") },
+                        placeholder = { Text("For example, Social") }
+                    )
+                    Gap(8)
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Search your apps") }
+                    )
+                    Gap(8)
+                    Box(Modifier.weight(1f)) {
+                        if (installed == null) {
+                            Text("Loading your apps\u2026", color = c.onSurfaceVariant, modifier = Modifier.padding(8.dp))
+                        } else if (shown.isEmpty()) {
+                            Text("No apps match.", color = c.onSurfaceVariant, modifier = Modifier.padding(8.dp))
+                        } else {
+                            LazyColumn(Modifier.fillMaxSize()) {
+                                items(shown, key = { it.pkg }) { app ->
+                                    val owner = takenBy[app.pkg]
+                                    val locked = owner != null
+                                    val on = app.pkg in picked
+                                    Row(
+                                        Modifier.fillMaxWidth()
+                                            .clickable(enabled = !locked) { picked = if (on) picked - app.pkg else picked + app.pkg }
+                                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        AppIcon(app.pkg, 36.dp)
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(
+                                            app.label,
+                                            modifier = Modifier.weight(1f),
+                                            color = if (locked) c.onSurfaceVariant else c.onSurface,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        if (locked) Text("In $owner", fontSize = 14.sp, color = c.onSurfaceVariant)
+                                        else CheckCircle(on, c.onSurfaceVariant) { picked = if (on) picked - app.pkg else picked + app.pkg }
+                                    }
                                 }
                             }
                         }
                     }
+                } else {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                        // The reminder comes first so it stays visible above the keyboard.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Reminder", fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                            InfoButton(
+                                "A line you write yourself, a default one that says how long the app has been used without closing, or none. It shows for about 2 seconds before the wait at every time check. Tap it to skip."
+                            )
+                        }
+                        Gap(4)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Pill("Default", rules.reminder == DEFAULT_REMINDER, mainPillColors()) {
+                                rules = rules.copy(reminder = DEFAULT_REMINDER)
+                            }
+                            Pill("Off", rules.reminder.isEmpty(), mainPillColors()) {
+                                rules = rules.copy(reminder = "")
+                            }
+                        }
+                        Gap(4)
+                        if (rules.reminder != DEFAULT_REMINDER) {
+                            OutlinedTextField(
+                                value = rules.reminder,
+                                onValueChange = { if (it.length <= MAX_REMINDER) rules = rules.copy(reminder = it) },
+                                modifier = Modifier.fillMaxWidth(),
+                                minLines = 2,
+                                maxLines = 3,
+                                placeholder = { Text("Is this how I want to spend my time?") },
+                                supportingText = { Text("${rules.reminder.length}/$MAX_REMINDER") }
+                            )
+                        }
+                        Gap(12)
+                        Rule()
+                        StepperRow("Base wait", "Seconds added to every wait in this group.", "${rules.baseSec}s",
+                            onMinus = { rules = rules.copy(baseSec = (rules.baseSec - 5).coerceAtLeast(0)) },
+                            onPlus = { rules = rules.copy(baseSec = (rules.baseSec + 5).coerceAtMost(120)) })
+                        Rule()
+                        StepperRow("Time per task", "Seconds added for each unfinished routine or important task.", "${rules.perTaskSec}s",
+                            onMinus = { rules = rules.copy(perTaskSec = (rules.perTaskSec - 1).coerceAtLeast(1)) },
+                            onPlus = { rules = rules.copy(perTaskSec = (rules.perTaskSec + 1).coerceAtMost(30)) })
+                        Gap(8)
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.surfaceVariant).padding(12.dp)) {
+                            val counted = st.countedTasks().size
+                            Text(
+                                "Right now: ${rules.baseSec}s + $counted \u00d7 ${rules.perTaskSec}s = ${rules.baseSec + counted * rules.perTaskSec}s.",
+                                fontSize = 14.sp, color = c.onSurface
+                            )
+                        }
+                        Rule()
+                        StepperRow(
+                            "Time check every",
+                            "While you use an app in this group, the pause window comes back after this many minutes and you wait again. Off means never.",
+                            if (rules.checkinMin == 0) "Off" else "${rules.checkinMin} min",
+                            onMinus = { rules = rules.copy(checkinMin = (rules.checkinMin - 5).coerceAtLeast(0)) },
+                            onPlus = { rules = rules.copy(checkinMin = (rules.checkinMin + 5).coerceAtMost(60)) }
+                        )
+                        Rule()
+                        SwitchRow(
+                            "Strict blocking",
+                            "When this group runs out of time, block its apps until tomorrow. Freezing still works but resets your streak.",
+                            rules.strict
+                        ) { on -> rules = rules.copy(strict = on) }
+                        Rule()
+                        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Sleep mode", fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                            InfoButton(
+                                "During your sleep hours (set in Settings). Block covers this group's apps with a calm sleep screen: getting past it takes a long wait and breaks your streak. Count double makes your time in this group run out twice as fast. Off does nothing."
+                            )
+                        }
+                        Row(Modifier.padding(top = 4.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Pill("Off", rules.sleep == Sleep.Mode.OFF, mainPillColors()) { rules = rules.copy(sleep = Sleep.Mode.OFF) }
+                            Pill("Block", rules.sleep == Sleep.Mode.BLOCK, mainPillColors()) { rules = rules.copy(sleep = Sleep.Mode.BLOCK) }
+                            Pill("Count double", rules.sleep == Sleep.Mode.DOUBLE, mainPillColors()) { rules = rules.copy(sleep = Sleep.Mode.DOUBLE) }
+                        }
+                    }
                 }
+
                 Gap(8)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Cancel") }
                     Spacer(Modifier.width(8.dp))
-                    Button(
-                        enabled = name.trim().isNotEmpty(),
-                        onClick = {
-                            val n = name.trim()
-                            if (group == null) Store.addGroup(n, picked) else Store.updateGroup(group.id, n, picked)
-                            onDismiss()
-                        }
-                    ) { Text("Save") }
+                    if (creating && page == 0) {
+                        // A new group must pass through the Rules page before it can be saved.
+                        Button(enabled = name.trim().isNotEmpty(), onClick = { page = 1 }) { Text("Next") }
+                    } else {
+                        Button(
+                            enabled = name.trim().isNotEmpty(),
+                            onClick = {
+                                val n = name.trim()
+                                if (group == null) {
+                                    Store.addGroup(n, picked, rules.baseSec, rules.perTaskSec, rules.checkinMin, rules.strict, rules.reminder, rules.sleep)
+                                } else {
+                                    Store.updateGroup(group.id, n, picked, rules.baseSec, rules.perTaskSec, rules.checkinMin, rules.strict, rules.reminder, rules.sleep)
+                                }
+                                onDismiss()
+                            }
+                        ) { Text("Save") }
+                    }
                 }
             }
         }
@@ -548,7 +833,7 @@ private fun GroupDialog(group: Group?, st: AppState, onDismiss: () -> Unit) {
    ===================================================================== */
 
 @Composable
-fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit) {
+fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit, onTour: () -> Unit) {
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
     val s = st.settings
@@ -558,134 +843,116 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit) {
     val dark = isDarkColors()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        ScreenTitle("Settings", "Wait times, limits and looks.")
-        Gap(24)
-        AppCard {
-            Column {
-                StepperRow("Base wait", "Added to every wait.", "${s.baseSec}s",
-                    onMinus = { Store.setSettings { it.copy(baseSec = (it.baseSec - 5).coerceAtLeast(0)) } },
-                    onPlus = { Store.setSettings { it.copy(baseSec = (it.baseSec + 5).coerceAtMost(120)) } })
-                Rule()
-                StepperRow("Time per task", "Added for each unfinished routine or important task.", "${s.perTaskSec}s",
-                    onMinus = { Store.setSettings { it.copy(perTaskSec = (it.perTaskSec - 1).coerceAtLeast(1)) } },
-                    onPlus = { Store.setSettings { it.copy(perTaskSec = (it.perTaskSec + 1).coerceAtMost(30)) } })
-                Gap(8)
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.surfaceVariant).padding(12.dp)) {
-                    Text(
-                        "Right now: ${s.baseSec}s + ${st.countedTasks().size} \u00d7 ${s.perTaskSec}s = ${st.rawWaitSec()}s.",
-                        fontSize = 14.sp, color = c.onSurface
+        ScreenTitle("Settings", "Looks, permissions and privacy.")
+        Gap(12)
+
+        // Every section starts closed, so the whole screen reads as a short list. Tap a heading to open it.
+        // Explanations hide behind the (i) beside a title instead of sitting under it.
+        // The wait rules (base wait, time per task, time check, strict) live on each group, not here.
+        CollapsibleSection("Look") {
+            AppCard {
+                Column {
+                    Text("Accent color", fontSize = 14.sp, color = c.onSurfaceVariant)
+                    Gap(8)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val shownPalettes = if (SHOW_DONATE_LINK || st.supporter) Palettes else Palettes.filter { !it.locked }
+                        shownPalettes.forEach { p ->
+                            val lockedNow = p.locked && !st.supporter
+                            val sel = !lockedNow && s.palette == p.id
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.clickable {
+                                    if (lockedNow) showLocked = true else Store.setSettings { it.copy(palette = p.id) }
+                                }
+                            ) {
+                                Box(
+                                    Modifier.size(42.dp).clip(CircleShape)
+                                        .background(if (dark) p.dark else p.light)
+                                        .border(3.dp, if (sel) c.onSurface else Color.Transparent, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (lockedNow) Icon(Icons.Filled.Lock, contentDescription = "Supporter theme", tint = Color.White, modifier = Modifier.size(18.dp))
+                                }
+                                Text(p.label, fontSize = 12.sp, color = if (sel) c.onSurface else c.onSurfaceVariant,
+                                    fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
+                            }
+                        }
+                    }
+                    Gap(16)
+                    Text("Appearance", fontSize = 14.sp, color = c.onSurfaceVariant)
+                    Gap(8)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (id, label) ->
+                            Pill(label, s.mode == id, mainPillColors()) { Store.setSettings { it.copy(mode = id) } }
+                        }
+                    }
+                    Gap(16)
+                    SubLabel(
+                        "Font",
+                        "Changes the text everywhere in Interlude, including the pause window. Home-screen widgets keep your phone's font."
+                    )
+                    Gap(4)
+                    FontDropdown(s.font) { id -> Store.setSettings { it.copy(font = id) } }
+                }
+            }
+        }
+
+        Gap(8)
+        CollapsibleSection(
+            "Sleep",
+            info = "Set your sleep hours once. Then choose Block or Count double for each group on its Rules page. Phone, emergency calls and clock apps are never covered."
+        ) {
+            val ctx = LocalContext.current
+            AppCard {
+                Column {
+                    Text(Sleep.summary(s.sleepPlan()), fontSize = 14.sp, color = c.onSurfaceVariant)
+                    Gap(8)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Bedtime", fontWeight = FontWeight.SemiBold, color = c.onSurface, modifier = Modifier.weight(1f))
+                        Pill(Sleep.timeText(s.bedMin), false, mainPillColors()) {
+                            pickTimeOfDay(ctx, s.bedMin) { m -> Store.setSettings { it.copy(bedMin = m) } }
+                        }
+                    }
+                    Rule()
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Wake time", fontWeight = FontWeight.SemiBold, color = c.onSurface, modifier = Modifier.weight(1f))
+                        Pill(Sleep.timeText(s.wakeMin), false, mainPillColors()) {
+                            pickTimeOfDay(ctx, s.wakeMin) { m -> Store.setSettings { it.copy(wakeMin = m) } }
+                        }
+                    }
+                    Rule()
+                    Column(Modifier.padding(vertical = 10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Nights", fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                            InfoButton("A night is named for the day it starts. Friday night runs from Friday's bedtime to Saturday's wake time.")
+                        }
+                        Gap(8)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            java.time.DayOfWeek.values().forEach { d ->
+                                val on = (s.sleepNights and Schedule.bit(d)) != 0
+                                val label = d.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault())
+                                Pill(label, on, mainPillColors()) {
+                                    val next = s.sleepNights xor Schedule.bit(d)
+                                    if (next != 0) Store.setSettings { it.copy(sleepNights = next) } // always keep at least one night
+                                }
+                            }
+                        }
+                    }
+                    Rule()
+                    StepperRow(
+                        "Wait to open anyway",
+                        "How long the sleep screen makes you wait before it opens an app. Opening anyway also breaks your streak.",
+                        "${s.sleepWaitSec}s",
+                        onMinus = { Store.setSettings { it.copy(sleepWaitSec = (it.sleepWaitSec - 10).coerceAtLeast(Sleep.MIN_WAIT_SEC)) } },
+                        onPlus = { Store.setSettings { it.copy(sleepWaitSec = (it.sleepWaitSec + 10).coerceAtMost(Sleep.MAX_WAIT_SEC)) } }
                     )
                 }
             }
         }
 
-        Gap(24)
-        SectionTitle("Limits")
         Gap(8)
-        AppCard {
-            Column {
-                SwitchRow(
-                    "Strict blocking",
-                    "When a group runs out of time, block its apps until tomorrow. Freezing still works but resets your streak.",
-                    s.strict
-                ) { on -> Store.setSettings { it.copy(strict = on) } }
-                Rule()
-                StepperRow(
-                    "Time check every",
-                    "While you use a guarded app, the pause window comes back after this many minutes and you wait again. Off means never.",
-                    if (s.checkinMin == 0) "Off" else "${s.checkinMin} min",
-                    onMinus = { Store.setSettings { it.copy(checkinMin = (it.checkinMin - 5).coerceAtLeast(0)) } },
-                    onPlus = { Store.setSettings { it.copy(checkinMin = (it.checkinMin + 5).coerceAtMost(60)) } }
-                )
-            }
-        }
-
-        Gap(24)
-        SectionTitle("Color theme")
-        Gap(8)
-        AppCard {
-            Column {
-                Text("Accent color", fontSize = 14.sp, color = c.onSurfaceVariant)
-                Gap(8)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val shownPalettes = if (SHOW_DONATE_LINK || st.supporter) Palettes else Palettes.filter { !it.locked }
-                    shownPalettes.forEach { p ->
-                        val lockedNow = p.locked && !st.supporter
-                        val sel = !lockedNow && s.palette == p.id
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.clickable {
-                                if (lockedNow) showLocked = true else Store.setSettings { it.copy(palette = p.id) }
-                            }
-                        ) {
-                            Box(
-                                Modifier.size(42.dp).clip(CircleShape)
-                                    .background(if (dark) p.dark else p.light)
-                                    .border(3.dp, if (sel) c.onSurface else Color.Transparent, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (lockedNow) Icon(Icons.Filled.Lock, contentDescription = "Supporter theme", tint = Color.White, modifier = Modifier.size(18.dp))
-                            }
-                            Text(p.label, fontSize = 12.sp, color = if (sel) c.onSurface else c.onSurfaceVariant,
-                                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
-                        }
-                    }
-                }
-                Gap(16)
-                Text("Appearance", fontSize = 14.sp, color = c.onSurfaceVariant)
-                Gap(8)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (id, label) ->
-                        Pill(label, s.mode == id, mainPillColors()) { Store.setSettings { it.copy(mode = id) } }
-                    }
-                }
-            }
-        }
-
-        Gap(24)
-        SectionTitle("Font")
-        Gap(8)
-        AppCard {
-            Column {
-                Text(
-                    "Changes the text everywhere in Interlude, including the pause window. Home-screen widgets keep your phone's font.",
-                    fontSize = 14.sp, color = c.onSurfaceVariant
-                )
-                Gap(12)
-                val currentFont = fontOf(s.font).id
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FontChoices.forEach { f ->
-                        val sel = currentFont == f.id
-                        val shape = RoundedCornerShape(12.dp)
-                        Row(
-                            Modifier.fillMaxWidth().clip(shape)
-                                .border(if (sel) 2.dp else 1.dp, if (sel) c.primary else c.outline, shape)
-                                .clickable { Store.setSettings { it.copy(font = f.id) } }
-                                .padding(if (sel) 11.dp else 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(f.label, fontFamily = f.family, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
-                                Text(f.vibe, fontFamily = f.family, fontSize = 14.sp, color = c.onSurfaceVariant)
-                                Gap(4)
-                                Text(FONT_SAMPLE, fontFamily = f.family, fontSize = 16.sp, color = c.onSurface)
-                            }
-                            Box(
-                                Modifier.size(20.dp).clip(CircleShape)
-                                    .background(if (sel) c.primary else Color.Transparent)
-                                    .border(2.dp, if (sel) c.primary else c.outline, CircleShape)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Gap(24)
-        SectionTitle("Keep Interlude running")
-        Gap(8)
-        AppCard {
-            Column {
+        CollapsibleSection("Keep Interlude running") {
+            AppCard {
                 SwitchRow(
                     "Status notification",
                     "Shows a small notification while Interlude is on. It helps some phones keep it running, and it comes back if you swipe it away. Turn this off to remove it. If Android turns Accessibility off, Interlude tells you.",
@@ -697,67 +964,65 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit) {
             }
         }
 
-        Gap(24)
-        SectionTitle("Permissions")
         Gap(8)
-        AppCard {
-            Column {
-                Text(
-                    "${listOf(perms.accessibility, perms.overlay, perms.notifications, perms.exactAlarms, perms.battery).count { it }} of 5 turned on. Accessibility and Display over other apps are required. The rest are optional but help.",
-                    fontSize = 14.sp, color = c.onSurfaceVariant
-                )
-                Gap(12)
-                OutlinedButton(onClick = onPermissions) { Text("Review permissions") }
+        CollapsibleSection(
+            "Permissions",
+            info = "Accessibility and Display over other apps are required. The rest are optional but help."
+        ) {
+            AppCard {
+                Column {
+                    Text(
+                        "${listOf(perms.accessibility, perms.overlay, perms.notifications, perms.exactAlarms, perms.battery).count { it }} of 5 turned on.",
+                        fontSize = 14.sp, color = c.onSurfaceVariant
+                    )
+                    Gap(12)
+                    OutlinedButton(onClick = onPermissions) { Text("Review permissions") }
+                }
             }
         }
 
-        Gap(24)
-        if (SHOW_DONATE_LINK || st.supporter) {
-            SupportCard(st)
-            Gap(24)
-        }
-        SectionTitle("Privacy")
         Gap(8)
-        AppCard {
-            Column {
-                Text(
-                    "Everything stays on your phone. Interlude has no internet permission.",
-                    fontSize = 14.sp, color = c.onSurfaceVariant
-                )
-                Gap(12)
+        SupportCard(st)
+        Gap(8)
+        CollapsibleSection("Help") {
+            AppCard {
+                OutlinedButton(onClick = onTour) { Text("Take the tour") }
+            }
+        }
+
+        Gap(8)
+        CollapsibleSection(
+            "Privacy",
+            info = "Everything stays on your phone. Interlude has no internet permission." +
+                (if (st.consent) " Withdrawing consent stops Interlude from seeing which app is open, until you agree again." else "")
+        ) {
+            AppCard {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { showPrivacy = true }) { Text("Privacy policy") }
                     if (st.consent) {
-                        TextButton(onClick = { Store.setConsent(false) }) {
+                        TextButton(onClick = { Store.setConsent(false); GuardService.instance?.applyKeepAlive() }) {
                             Text("Withdraw consent", color = c.error)
                         }
                     }
                 }
-                if (st.consent) {
-                    Gap(4)
-                    Text(
-                        "Withdrawing stops Interlude from seeing which app is open, until you agree again.",
-                        fontSize = 14.sp, color = c.onSurfaceVariant
-                    )
-                }
             }
         }
 
-        Gap(24)
-        SectionTitle("Your rules today")
         Gap(8)
-        AppCard {
-            Column {
-                val rows = buildList {
-                    add("Wait before opening" to "${st.rawWaitSec()}s")
-                    add("Time check" to (if (s.checkinMin > 0) "every ${s.checkinMin} min" else "off"))
-                    st.groups.forEach { g -> add(g.name to (g.limitMin?.let { fmtHM(it * 60L) + " a day" } ?: "no limit")) }
-                    add("Over the limit" to (if (s.strict) "blocked until tomorrow" else "streak resets, wait doubles"))
-                    add("Freeze" to "streak resets")
-                }
-                rows.forEachIndexed { i, (k, v) ->
-                    if (i > 0) Rule()
-                    RuleRow(k, v)
+        CollapsibleSection("Your rules today", info = "A summary of what Interlude will do today, group by group.") {
+            AppCard {
+                Column {
+                    val rows = buildList {
+                        st.groups.forEach { g ->
+                            val limit = g.limitMin?.let { fmtHM(it * 60L) + " a day" } ?: "no limit"
+                            add(g.name to "${st.rawWaitSec(g)}s wait \u00b7 $limit" + (if (g.strict) " \u00b7 strict" else ""))
+                        }
+                        add("Freeze" to "streak resets")
+                    }
+                    rows.forEachIndexed { i, (k, v) ->
+                        if (i > 0) Rule()
+                        RuleRow(k, v)
+                    }
                 }
             }
         }
@@ -793,7 +1058,7 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit) {
             title = { Text("Clear everything?") },
             text = { Text("This removes your tasks, groups, streak and settings.", color = c.onSurfaceVariant) },
             confirmButton = {
-                TextButton(onClick = { Store.clearAll(ctx); confirmClear = false }) { Text("Clear", color = c.error) }
+                TextButton(onClick = { Store.clearAll(ctx); GuardService.instance?.applyKeepAlive(); confirmClear = false }) { Text("Clear", color = c.error) }
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } }
         )

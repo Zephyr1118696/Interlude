@@ -15,7 +15,7 @@ private class CalFactory(private val ctx: android.content.Context) : RemoteViews
     override fun onDataSetChanged() {
         // Never let an exception escape: the widget host would keep the list stuck on "loading".
         items = try {
-            Store.init(ctx)
+            Store.init(ctx); Store.ensureDay()
             Store.state.value.tasks
                 .filter { it.cat == Cat.IMPORTANT && !it.done && it.due != null }
                 .sortedBy { it.due }

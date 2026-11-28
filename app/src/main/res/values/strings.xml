@@ -4,9 +4,13 @@
     <string name="widget_todo_title">Tasks</string>
     <string name="widget_todo_empty">Nothing left. Open Interlude to add a task.</string>
     <string name="widget_calendar_title">Deadlines</string>
-    <string name="widget_calendar_empty">No upcoming deadlines.</string>
+    <string name="widget_calendar_empty">No deadlines or start times coming up.</string>
+    <string name="widget_routine_title">Routines</string>
+    <string name="widget_routine_empty">No routine tasks yet. Add one in Interlude.</string>
+    <string name="widget_routine_description">Your routine tasks over the last 7 days, one row each, with your streak. Tap the last circle in a row to tick that task for today.</string>
+    <string name="widget_today">Today</string>
     <string name="widget_refresh">Refresh</string>
     <string name="widget_add_task">Add a task</string>
     <string name="widget_todo_description">Your unfinished tasks, with tap-to-check boxes.</string>
-    <string name="widget_calendar_description">A timeline of your important tasks, from when you added them to their deadline.</string>
+    <string name="widget_calendar_description">A timeline of your important tasks, from their start time (or when you added them) to their deadline.</string>
 </resources>

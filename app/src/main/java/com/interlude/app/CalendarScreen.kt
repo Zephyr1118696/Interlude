@@ -178,5 +178,5 @@ fun CalendarScreen(st: AppState) {
         Gap(16)
     }
 
-    editing?.let { t -> EditDueDialog(t, onDismiss = { editing = null }) }
+    editing?.let { t -> EditTaskDialog(t, onDismiss = { editing = null }) }
 }

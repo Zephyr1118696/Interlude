@@ -71,8 +71,12 @@ object Guardian {
      */
     fun ensureStatus(ctx: Context, force: Boolean = false) {
         try {
-            if (!Store.state.value.settings.keepAlive) return
             val service = GuardService.instance ?: return
+            if (!Store.state.value.settings.keepAlive || !shouldBeOn()) {
+                // Keep the notification honest: no consent, no groups, or keepAlive off means it must go.
+                service.applyKeepAlive()
+                return
+            }
             val nm = ctx.getSystemService(NotificationManager::class.java)
             // force: the user just swiped it away, and Android may still list it for a moment.
             if (force || nm.activeNotifications.none { it.id == ID_STATUS }) service.applyKeepAlive()

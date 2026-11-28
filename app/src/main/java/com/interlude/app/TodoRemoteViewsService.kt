@@ -14,9 +14,11 @@ private class TodoFactory(private val ctx: android.content.Context) : RemoteView
 
     override fun onCreate() {}
     override fun onDataSetChanged() {
-        Store.init(ctx)
+        Store.init(ctx); Store.ensureDay()
         val order = compareBy<Task>({ it.cat.order }, { it.due ?: Long.MAX_VALUE }, { it.id })
-        items = Store.state.value.tasks.filter { !it.done }.sortedWith(order)
+        val now = System.currentTimeMillis()
+        // Routines that don't come up today are left off the list.
+        items = Store.state.value.tasks.filter { !it.done && Schedule.listedToday(it, now) }.sortedWith(order)
     }
     override fun onDestroy() {}
     override fun getCount(): Int = items.size
@@ -26,8 +28,8 @@ private class TodoFactory(private val ctx: android.content.Context) : RemoteView
     override fun getLoadingView(): RemoteViews? = null
 
     override fun getViewAt(position: Int): RemoteViews {
-        val t = items[position]
         val v = RemoteViews(ctx.packageName, R.layout.widget_todo_item)
+        val t = items.getOrNull(position) ?: return v
         v.setInt(R.id.w_item_root, "setBackgroundResource", WidgetTheme.rowRes(ctx))
         v.setTextViewText(R.id.w_item_name, t.name)
         v.setImageViewResource(R.id.w_item_check, R.drawable.ic_check_ring)

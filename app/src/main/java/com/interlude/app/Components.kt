@@ -9,12 +9,18 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.text.format.DateFormat
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -26,22 +32,29 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +63,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,22 +73,38 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Calendar
+import java.time.DayOfWeek
+import java.time.format.TextStyle
+import java.util.Locale
 
 /* ---------- Small helpers ---------- */
 
@@ -91,13 +121,21 @@ fun rememberNow(): Long {
     return now
 }
 
-data class InstalledApp(val pkg: String, val label: String)
+data class InstalledApp(val pkg: String, val label: String, val kind: Onboarding.Kind = Onboarding.Kind.OTHER)
+
+/** The app's own category (Android 8+), used to suggest groups in the first-run setup. */
+private fun kindOf(category: Int): Onboarding.Kind = when (category) {
+    android.content.pm.ApplicationInfo.CATEGORY_GAME -> Onboarding.Kind.GAME
+    android.content.pm.ApplicationInfo.CATEGORY_SOCIAL -> Onboarding.Kind.SOCIAL
+    android.content.pm.ApplicationInfo.CATEGORY_VIDEO -> Onboarding.Kind.VIDEO
+    else -> Onboarding.Kind.OTHER
+}
 
 fun loadInstalledApps(ctx: Context): List<InstalledApp> {
     val pm = ctx.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     return pm.queryIntentActivities(intent, 0)
-        .map { InstalledApp(it.activityInfo.packageName, it.loadLabel(pm).toString()) }
+        .map { InstalledApp(it.activityInfo.packageName, it.loadLabel(pm).toString(), kindOf(it.activityInfo.applicationInfo.category)) }
         .filter { it.pkg != ctx.packageName }
         .distinctBy { it.pkg }
         .sortedBy { it.label.lowercase() }
@@ -136,11 +174,13 @@ fun AppIcon(pkg: String, size: Dp = 36.dp) {
 /* ---------- Layout pieces ---------- */
 
 @Composable
-fun ScreenTitle(title: String, subtitle: String) {
+fun ScreenTitle(title: String, subtitle: String = "") {
     Column {
         Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-        Spacer(Modifier.height(4.dp))
-        Text(subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (subtitle.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text(subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -174,10 +214,7 @@ fun UsageBar(fraction: Float, over: Boolean, track: Color, fill: Color, overColo
 @Composable
 fun StepperRow(label: String, note: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(label, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-            if (note.isNotEmpty()) Text(note, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Column(Modifier.weight(1f).padding(end = 12.dp)) { RowLabel(label, note) }
         OutlinedButton(
             onClick = onMinus,
             modifier = Modifier.size(38.dp),
@@ -203,11 +240,186 @@ fun StepperRow(label: String, note: String, value: String, onMinus: () -> Unit, 
 @Composable
 fun SwitchRow(label: String, note: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(label, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-            Text(note, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Column(Modifier.weight(1f).padding(end = 12.dp)) { RowLabel(label, note) }
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+
+/* ---------- Hidden explanations, collapsible sections, font dropdown ---------- */
+
+/**
+ * A row's title. If there is an explanation it hides behind a small (i) beside the title instead of
+ * taking up space under it. Used by [StepperRow] and [SwitchRow].
+ */
+@Composable
+fun RowLabel(label: String, note: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        if (note.isNotEmpty()) InfoButton(note)
+    }
+}
+
+/** A smaller grey label (14sp) with an optional (i). For the labels above a control, like "Font". */
+@Composable
+fun SubLabel(text: String, info: String? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (info != null) InfoButton(info)
+    }
+}
+
+/**
+ * Keeps a speech bubble inside the screen. It opens under the (i), shifted left if it would run off the
+ * right edge, and flips above the (i) if there is no room below.
+ */
+private class BubblePosition(private val gapPx: Int, private val marginPx: Int) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize
+    ): IntOffset {
+        val maxX = (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx)
+        val x = anchorBounds.left.coerceIn(marginPx, maxX)
+        var y = anchorBounds.bottom + gapPx
+        if (y + popupContentSize.height > windowSize.height - marginPx) {
+            y = (anchorBounds.top - gapPx - popupContentSize.height).coerceAtLeast(marginPx)
+        }
+        return IntOffset(x, y)
+    }
+}
+
+/**
+ * A small (i). Tap it to see [text] in a popup bubble, tap anywhere else to close it.
+ * This is how descriptions are shown across the app: hidden by default, one tap away.
+ */
+@Composable
+fun InfoButton(text: String, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    Box(modifier) {
+        Box(
+            Modifier.size(36.dp).clip(CircleShape)
+                .clickable(onClickLabel = "Show explanation", role = Role.Button) { open = !open },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.Info,
+                contentDescription = "What does this mean?",
+                tint = c.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        if (open) {
+            Popup(
+                popupPositionProvider = remember(density) {
+                    with(density) { BubblePosition(gapPx = 4.dp.roundToPx(), marginPx = 16.dp.roundToPx()) }
+                },
+                onDismissRequest = { open = false },
+                properties = PopupProperties(focusable = true)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = c.surface,
+                    border = BorderStroke(1.dp, c.outline),
+                    shadowElevation = 6.dp
+                ) {
+                    Text(
+                        text,
+                        fontSize = 14.sp,
+                        color = c.onSurface,
+                        modifier = Modifier.widthIn(max = 280.dp).padding(12.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A heading you tap to open or close. Closed by default, so a long screen reads as a short list.
+ * The open or closed state survives rotating the phone. [info] adds an (i) beside the heading.
+ */
+@Composable
+fun CollapsibleSection(
+    title: String,
+    info: String? = null,
+    startOpen: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    var open by rememberSaveable(title) { mutableStateOf(startOpen) }
+    val turn by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
+    Column(Modifier.fillMaxWidth().animateContentSize()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                .clickable(
+                    onClickLabel = if (open) "Close $title" else "Open $title",
+                    role = Role.Button
+                ) { open = !open },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SectionTitle(title)
+            if (info != null) InfoButton(info)
+            Spacer(Modifier.weight(1f))
+            Icon(
+                Icons.Filled.ArrowDropDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(28.dp).rotate(turn)
+            )
+        }
+        if (open) {
+            Spacer(Modifier.height(8.dp))
+            content()
+        }
+    }
+}
+
+/** Picks one of the font presets from a dropdown. Every name is shown in its own font. */
+@Composable
+fun FontDropdown(selectedId: String, onSelect: (String) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(false) }
+    val current = fontOf(selectedId)
+    val shape = RoundedCornerShape(12.dp)
+    Box(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clip(shape).border(1.dp, c.outline, shape)
+                .clickable(onClickLabel = "Choose a font", role = Role.Button) { open = true }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(current.label, fontFamily = current.family, fontSize = 16.sp, color = c.onSurface, modifier = Modifier.weight(1f))
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = c.onSurfaceVariant)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 360.dp)) {
+            FontChoices.forEach { f ->
+                val selected = f.id == current.id
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(
+                                f.label, fontFamily = f.family, fontSize = 16.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = c.onSurface
+                            )
+                            Text(f.vibe, fontFamily = f.family, fontSize = 12.sp, color = c.onSurfaceVariant)
+                        }
+                    },
+                    trailingIcon = if (selected) {
+                        { Icon(Icons.Filled.Check, contentDescription = "Selected", tint = c.primary) }
+                    } else null,
+                    onClick = { onSelect(f.id); open = false }
+                )
+            }
+        }
     }
 }
 
@@ -296,13 +508,15 @@ fun TaskRow(
             Modifier.weight(1f).padding(start = 9.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CheckCircle(task.done, colors.muted, onToggle)
+            // A routine on a day it doesn't come up can't be ticked, and is greyed out.
+            val notToday = task.cat == Cat.ROUTINE && !Schedule.listedToday(task, now)
+            CheckCircle(task.done, colors.muted, if (notToday) ({}) else onToggle)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     task.name,
                     fontWeight = FontWeight.Medium,
-                    color = if (task.done) colors.muted else colors.text,
+                    color = if (task.done || notToday) colors.muted else colors.text,
                     textDecoration = if (task.done) TextDecoration.LineThrough else null
                 )
                 if (task.cat == Cat.IMPORTANT) {
@@ -318,14 +532,43 @@ fun TaskRow(
                             fontWeight = if (urgent) FontWeight.SemiBold else FontWeight.Normal,
                             modifier = if (onEditDue != null && !task.done) Modifier.clickable(onClick = onEditDue) else Modifier
                         )
-                    } else if (!task.done && onEditDue != null) {
+                    } else if (!task.done && task.startBy == null && onEditDue != null) {
                         Text(
-                            "Add deadline",
+                            "Add deadline or start time",
                             fontSize = 14.sp,
                             color = colors.link,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.clickable(onClick = onEditDue)
                         )
+                    }
+                    if (task.startBy != null && !task.done) {
+                        Text(
+                            Schedule.startLine(task, now),
+                            fontSize = 14.sp,
+                            color = colors.muted,
+                            modifier = if (onEditDue != null) Modifier.clickable(onClick = onEditDue) else Modifier
+                        )
+                    }
+                }
+                if (task.cat == Cat.ROUTINE) {
+                    if (Schedule.hasTime(task)) {
+                        Text(
+                            Schedule.routineLine(task, now),
+                            fontSize = 14.sp,
+                            color = colors.muted,
+                            modifier = if (onEditDue != null && !task.done) Modifier.clickable(onClick = onEditDue) else Modifier
+                        )
+                    } else if (!task.done && onEditDue != null) {
+                        Text(
+                            "Add time",
+                            fontSize = 14.sp,
+                            color = colors.link,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clickable(onClick = onEditDue)
+                        )
+                    }
+                    if (notToday) {
+                        Schedule.countsFrom(task, now)?.let { Text("Next " + fmtAbs(it, now), fontSize = 14.sp, color = colors.muted) }
                     }
                 }
                 if (note != null) Text(note, fontSize = 14.sp, color = colors.muted)
@@ -339,9 +582,27 @@ fun TaskRow(
     }
 }
 
-/* ---------- Deadline and reminder editor ---------- */
+/* ---------- Deadline, start-by and routine schedule editors ---------- */
 
-data class DueDraft(val due: Long? = null, val remindMin: Int? = 60)
+/**
+ * Everything the add and edit forms collect about when a task matters. Which fields apply depends on the category:
+ * important tasks use [due], [remindMin] and [startBy]; routines use [routineAt] and [repeatMask] (see [Schedule]).
+ */
+data class TaskPlan(
+    val due: Long? = null,
+    val remindMin: Int? = 60,
+    val startBy: Long? = null,
+    val routineAt: Long? = null,
+    val repeatMask: Int = Schedule.EVERY_DAY
+) {
+    /** Why this can't be saved yet, or null if it can. */
+    fun problem(cat: Cat): String? = when {
+        cat == Cat.IMPORTANT && startBy != null && due != null && startBy > due -> "Start by is after the deadline."
+        cat == Cat.ROUTINE && repeatMask == Schedule.ONCE && routineAt == null -> "Pick a date and time."
+        cat == Cat.ROUTINE && routineAt == null && repeatMask != Schedule.EVERY_DAY -> "Pick a time for the days you chose."
+        else -> null
+    }
+}
 
 data class FormColors(
     val text: Color,
@@ -398,9 +659,13 @@ private fun tomorrowNine(): Long {
 }
 
 @Composable
-fun DueEditor(draft: DueDraft, onChange: (DueDraft) -> Unit, colors: FormColors) {
+fun DueEditor(draft: TaskPlan, onChange: (TaskPlan) -> Unit, colors: FormColors) {
     val ctx = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Deadline", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+            InfoButton("The deadline for this task. You get a reminder before it, if you choose one.")
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Pill("In 1 hour", false, colors.pill) { onChange(draft.copy(due = inOneHour())) }
             Pill("Tonight", false, colors.pill) { onChange(draft.copy(due = tonight())) }
@@ -434,22 +699,129 @@ fun DueEditor(draft: DueDraft, onChange: (DueDraft) -> Unit, colors: FormColors)
     }
 }
 
+/** Opens a time picker (the phone's 12 or 24 hour style) for a time of day in minutes after midnight. */
+fun pickTimeOfDay(ctx: Context, minutes: Int, onPicked: (Int) -> Unit) {
+    TimePickerDialog(ctx, { _, h, m -> onPicked(h * 60 + m) }, minutes / 60, minutes % 60, DateFormat.is24HourFormat(ctx)).show()
+}
+
+/** Sets the hour and minute on [base] (or on now), keeping its date. */
+private fun withTime(base: Long?, hour: Int, minute: Int): Long {
+    val c = Calendar.getInstance().apply { timeInMillis = base ?: System.currentTimeMillis() }
+    c.set(Calendar.HOUR_OF_DAY, hour); c.set(Calendar.MINUTE, minute); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+    return c.timeInMillis
+}
+
+private fun hourOf(ms: Long): Int = Calendar.getInstance().apply { timeInMillis = ms }.get(Calendar.HOUR_OF_DAY)
+private fun minuteOf(ms: Long): Int = Calendar.getInstance().apply { timeInMillis = ms }.get(Calendar.MINUTE)
+
+/** "Start by" for an important task: it adds waiting time only after this moment, and you get a notification then. */
+@Composable
+fun StartByEditor(plan: TaskPlan, onChange: (TaskPlan) -> Unit, colors: FormColors) {
+    val ctx = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Start by", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+            InfoButton("The task adds waiting time only after this time, and you get a notification then. With no start time it adds time right away.")
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Pill("In 1 hour", false, colors.pill) { onChange(plan.copy(startBy = inOneHour())) }
+            Pill("Tonight", false, colors.pill) { onChange(plan.copy(startBy = tonight())) }
+            Pill("Tomorrow 9 AM", false, colors.pill) { onChange(plan.copy(startBy = tomorrowNine())) }
+            Pill("Pick date and time", false, colors.pill) {
+                pickDateTime(ctx, plan.startBy ?: inOneHour()) { ms -> onChange(plan.copy(startBy = ms)) }
+            }
+            Pill("No start time", plan.startBy == null, colors.pill) { onChange(plan.copy(startBy = null)) }
+        }
+        plan.startBy?.let {
+            Text("Start by: " + fmtAbs(it, System.currentTimeMillis()), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+        }
+    }
+}
+
+/** A routine's repeat (every day, some days, or doesn't repeat) and its time. */
+@Composable
+fun RoutineEditor(plan: TaskPlan, onChange: (TaskPlan) -> Unit, colors: FormColors) {
+    val ctx = LocalContext.current
+    // 0 = every day, 1 = some days, 2 = doesn't repeat
+    val mode = when (plan.repeatMask) { Schedule.EVERY_DAY -> 0; Schedule.ONCE -> 2; else -> 1 }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Repeat", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Pill("Every day", mode == 0, colors.pill) { onChange(plan.copy(repeatMask = Schedule.EVERY_DAY)) }
+            Pill("Some days", mode == 1, colors.pill) { if (mode != 1) onChange(plan.copy(repeatMask = Schedule.WEEKDAYS)) }
+            Pill("Doesn't repeat", mode == 2, colors.pill) { onChange(plan.copy(repeatMask = Schedule.ONCE)) }
+        }
+        if (mode == 1) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                DayOfWeek.values().forEach { d ->
+                    val on = (plan.repeatMask and Schedule.bit(d)) != 0
+                    Pill(d.getDisplayName(TextStyle.NARROW, Locale.getDefault()), on, colors.pill) {
+                        val next = plan.repeatMask xor Schedule.bit(d)
+                        if (next != Schedule.ONCE) onChange(plan.copy(repeatMask = next)) // always keep at least one day
+                    }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (mode == 2) "Date and time" else "Time", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+            InfoButton(
+                if (mode == 2) "It stays in your list, marked done, after you finish it. It adds waiting time once this time has passed."
+                else "On the days it comes up, the routine adds waiting time only after this time. With no time it adds time all day."
+            )
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (mode == 2) {
+                Pill("In 1 hour", false, colors.pill) { onChange(plan.copy(routineAt = inOneHour())) }
+                Pill("Tonight", false, colors.pill) { onChange(plan.copy(routineAt = tonight())) }
+                Pill("Tomorrow 9 AM", false, colors.pill) { onChange(plan.copy(routineAt = tomorrowNine())) }
+                Pill("Pick date and time", false, colors.pill) {
+                    pickDateTime(ctx, plan.routineAt ?: inOneHour()) { ms -> onChange(plan.copy(routineAt = ms)) }
+                }
+            } else {
+                listOf("8 AM" to 8, "12 PM" to 12, "6 PM" to 18).forEach { (label, hour) ->
+                    val at = plan.routineAt
+                    val selected = at != null && hourOf(at) == hour && minuteOf(at) == 0
+                    Pill(label, selected, colors.pill) { onChange(plan.copy(routineAt = withTime(plan.routineAt, hour, 0))) }
+                }
+                Pill("Pick time", false, colors.pill) {
+                    val base = plan.routineAt ?: System.currentTimeMillis()
+                    TimePickerDialog(
+                        ctx,
+                        { _, h, m -> onChange(plan.copy(routineAt = withTime(plan.routineAt, h, m))) },
+                        hourOf(base), minuteOf(base), DateFormat.is24HourFormat(ctx)
+                    ).show()
+                }
+                Pill("No time", plan.routineAt == null, colors.pill) { onChange(plan.copy(routineAt = null)) }
+            }
+        }
+        plan.routineAt?.let { at ->
+            val line = if (mode == 2) "Once: " + fmtAbs(at, System.currentTimeMillis())
+            else "At " + Schedule.timeText(at) + " \u00b7 " + Schedule.repeatLabel(plan.repeatMask)
+            Text(line, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AddTaskForm(
     cats: List<Cat>,
     colors: FormColors,
-    onAdd: (name: String, cat: Cat, due: Long?, remindMin: Int?) -> Unit
+    onAdd: (name: String, cat: Cat, plan: TaskPlan) -> Unit
 ) {
     var cat by remember { mutableStateOf(cats.first()) }
     var name by remember { mutableStateOf("") }
-    var draft by remember { mutableStateOf(DueDraft()) }
+    var plan by remember { mutableStateOf(TaskPlan()) }
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    val problem = plan.problem(cat)
 
     fun submit() {
         val v = name.trim()
-        if (v.isEmpty()) return
-        onAdd(v, cat, if (cat == Cat.IMPORTANT) draft.due else null, draft.remindMin)
+        if (v.isEmpty() || problem != null) return
+        onAdd(v, cat, plan)
         name = ""
-        draft = DueDraft()
+        plan = TaskPlan()
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -460,7 +832,11 @@ fun AddTaskForm(
             OutlinedTextField(
                 value = name,
                 onValueChange = { if (it.length <= 60) name = it },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .bringIntoViewRequester(bringIntoView)
+                    // The keyboard takes a moment to slide up. Wait for it, then scroll the box above it.
+                    .onFocusEvent { if (it.isFocused) scope.launch { delay(350); bringIntoView.bringIntoView() } },
                 singleLine = true,
                 placeholder = { Text("What needs doing?", color = colors.muted) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -476,31 +852,49 @@ fun AddTaskForm(
             )
             Button(
                 onClick = { submit() },
+                enabled = problem == null,
                 colors = ButtonDefaults.buttonColors(containerColor = colors.buttonBg, contentColor = colors.buttonFg)
             ) { Text("Add") }
         }
-        if (cat == Cat.IMPORTANT) DueEditor(draft, { draft = it }, colors)
+        when (cat) {
+            Cat.IMPORTANT -> {
+                StartByEditor(plan, { plan = it }, colors)
+                DueEditor(plan, { plan = it }, colors)
+            }
+            Cat.ROUTINE -> RoutineEditor(plan, { plan = it }, colors)
+            Cat.OPTIONAL -> {}
+        }
+        problem?.let { Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.error) }
     }
 }
 
-/** Change or remove the deadline of an existing task. */
+/** Change when an existing task matters: deadline and start by for important tasks, time and repeat for routines. */
 @Composable
-fun EditDueDialog(task: Task, onDismiss: () -> Unit) {
+fun EditTaskDialog(task: Task, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    var draft by remember { mutableStateOf(DueDraft(task.due, task.remindMin ?: 60)) }
+    var plan by remember {
+        mutableStateOf(TaskPlan(task.due, task.remindMin, task.startBy, task.routineAt, task.repeatMask))
+    }
+    val problem = plan.problem(task.cat)
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text(if (task.due != null) "Change deadline" else "Add a deadline") },
+        title = { Text(if (task.cat == Cat.ROUTINE) "Time and repeat" else "Deadline and start time") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(task.name, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                DueEditor(draft, { draft = it }, mainFormColors())
+                if (task.cat == Cat.ROUTINE) {
+                    RoutineEditor(plan, { plan = it }, mainFormColors())
+                } else {
+                    StartByEditor(plan, { plan = it }, mainFormColors())
+                    DueEditor(plan, { plan = it }, mainFormColors())
+                }
+                problem?.let { Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                Store.setDeadline(ctx, task.id, draft.due, draft.remindMin)
+            TextButton(enabled = problem == null, onClick = {
+                Store.setPlan(ctx, task.id, plan.due, plan.remindMin, plan.startBy, plan.routineAt, plan.repeatMask)
                 onDismiss()
             }) { Text("Save") }
         },

@@ -28,9 +28,11 @@ class TodoWidgetProvider : AppWidgetProvider() {
         }
 
         fun updateOne(ctx: Context, mgr: AppWidgetManager, widgetId: Int) {
+            Store.init(ctx); Store.ensureDay()
             val views = RemoteViews(ctx.packageName, R.layout.widget_todo)
             val st = Store.state.value
-            val unfinished = st.tasks.count { !it.done }
+            val now = System.currentTimeMillis()
+            val unfinished = st.tasks.count { !it.done && Schedule.listedToday(it, now) }
 
             val intent = Intent(ctx, TodoRemoteViewsService::class.java)
             intent.data = android.net.Uri.parse("interlude://todo/$widgetId")
@@ -70,13 +72,13 @@ class TodoWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-        Store.init(ctx)
+        Store.init(ctx); Store.ensureDay()
         ids.forEach { updateOne(ctx, mgr, it) }
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
         super.onReceive(ctx, intent)
-        Store.init(ctx)
+        Store.init(ctx); Store.ensureDay()
         when (intent.action) {
             ACTION_TOGGLE -> {
                 val id = intent.getLongExtra(EXTRA_TASK_ID, -1L)

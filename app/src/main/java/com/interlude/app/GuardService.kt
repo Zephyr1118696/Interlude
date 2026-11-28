@@ -18,6 +18,7 @@ const val MODE_OPEN = "open"
 const val MODE_CHECKIN = "checkin"
 const val MODE_BLOCKED = "blocked"
 const val MODE_TIMESUP = "timesup"
+const val MODE_SLEEP = "sleep"
 
 /**
  * The heart of the app. Android tells this service whenever a new window comes to the front.
@@ -38,6 +39,7 @@ class GuardService : AccessibilityService() {
         const val EXTRA_PKG = "pkg"
         const val EXTRA_GROUP = "group"
         const val EXTRA_MULT = "mult"
+        const val EXTRA_SINCE = "since"
     }
 
     private class Session(
@@ -49,6 +51,9 @@ class GuardService : AccessibilityService() {
     ) {
         var sinceCheck = 0
         var paused = false
+
+        /** The user got past the sleep screen in this session, so it must not come back until they open an app again. */
+        var sleepOk = false
     }
 
     /** Per-group memory that lets a quick return skip the pause. Cleared every new day. */
@@ -68,6 +73,16 @@ class GuardService : AccessibilityService() {
 
     /** If Android refuses to start the floating window, don't stay stuck waiting for it. */
     private val launchTimeout = Runnable { floatVisible = false }
+
+    /** The phone's own dialer, found once. Sleep mode never covers it. */
+    private val dialer: String? by lazy { defaultDialerPackage(this) }
+
+    /** Is Sleep mode in force for this app right now, in the given mode? */
+    private fun sleepApplies(g: Group, pkg: String, mode: Sleep.Mode): Boolean {
+        if (g.sleep != mode) return false
+        if (Sleep.exempt(pkg, dialer, packageName)) return false
+        return Sleep.isActive(Store.state.value.settings.sleepPlan(), System.currentTimeMillis())
+    }
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -112,7 +127,7 @@ class GuardService : AccessibilityService() {
      * foreground service, which makes some phones less likely to stop us in the background.
      */
     fun applyKeepAlive() {
-        val on = Store.state.value.settings.keepAlive
+        val on = Store.state.value.settings.keepAlive && Guardian.shouldBeOn()
         try {
             if (on) {
                 val n = Guardian.statusNotification(this)
@@ -195,8 +210,15 @@ class GuardService : AccessibilityService() {
             return
         }
 
+        // Sleep mode, Block: every time one of the group's apps opens, the sleep screen comes up. Freeze (above) skips it.
+        if (sleepApplies(g, pkg, Sleep.Mode.BLOCK)) {
+            Store.countPause()
+            launchFloating(MODE_SLEEP, pkg, g.id, 1)
+            return
+        }
+
         // Quick return: you already passed the wait and were away for less than the time-check length.
-        val n = st.settings.checkinMin
+        val n = g.checkinMin
         val clk = clocks[g.id]
         if (clk != null && isQuickReturn(clk.unlocked, n, g.isOver, SystemClock.elapsedRealtime() - clk.leftAt)) {
             startSession(pkg, g.id, free = false, mult = 1, resumeSec = clk.useSec)
@@ -211,7 +233,7 @@ class GuardService : AccessibilityService() {
         val over = g.isOver
         val exp = minOf(g.overOpens + 1, 10)
         val mult = if (over) (1 shl exp) else 1
-        val mode = if (over && st.settings.strict) MODE_BLOCKED else MODE_OPEN
+        val mode = if (over && g.strict) MODE_BLOCKED else MODE_OPEN
         launchFloating(mode, pkg, g.id, mult)
     }
 
@@ -242,11 +264,30 @@ class GuardService : AccessibilityService() {
         handler.postDelayed(ticker, 1000)
     }
 
-    /** Close button on the open window, the blocked window or a time check. */
+    /**
+     * "Open anyway" on the sleep screen, after the long wait. It breaks the streak. If bedtime arrived while the app was
+     * already open the session is only paused, so it carries on. Otherwise a new session starts.
+     */
+    fun onSleepContinue(pkg: String, groupId: Long) {
+        floatVisible = false
+        Store.breakStreak("You used an app during sleep time")
+        val s = session
+        if (s != null && s.groupId == groupId && s.paused) {
+            s.paused = false
+            s.sleepOk = true
+            handler.removeCallbacks(ticker)
+            handler.postDelayed(ticker, 1000)
+        } else {
+            startSession(pkg, groupId, free = false, mult = 1)
+            session?.sleepOk = true
+        }
+    }
+
+    /** Close button on the open window, the blocked window, a time check or the sleep screen. */
     fun onFloatClose(mode: String) {
         floatVisible = false
-        if (mode == MODE_CHECKIN) endSession()
-        if (mode == MODE_OPEN || mode == MODE_BLOCKED) Store.countClosed()
+        if (mode == MODE_CHECKIN || mode == MODE_SLEEP) endSession()
+        if (mode == MODE_OPEN || mode == MODE_BLOCKED || mode == MODE_SLEEP) Store.countClosed()
         goHome()
     }
 
@@ -327,7 +368,17 @@ class GuardService : AccessibilityService() {
         }
         if (!isInteractive()) return
 
-        Store.addUsage(g.id, 1L)
+        // Bedtime arrived while you were in a Block group's app: the sleep screen comes up right away.
+        if (!s.free && !s.sleepOk && sleepApplies(g, s.pkg, Sleep.Mode.BLOCK)) {
+            s.paused = true
+            Store.countPause()
+            Store.flush()
+            launchFloating(MODE_SLEEP, s.pkg, g.id, 1)
+            return
+        }
+
+        // Sleep mode, Count double: time in the group runs out twice as fast.
+        Store.addUsage(g.id, if (sleepApplies(g, s.pkg, Sleep.Mode.DOUBLE)) 2L else 1L)
         s.sinceCheck += 1
         ticks += 1
         if (ticks % 10 == 0) Store.flush()
@@ -343,15 +394,15 @@ class GuardService : AccessibilityService() {
             return
         }
 
-        val checkin = Store.state.value.settings.checkinMin
+        val checkin = now.checkinMin
         if (!s.free && checkin > 0 && s.sinceCheck >= checkin * 60) {
             s.paused = true
             Store.flush()
-            launchFloating(MODE_CHECKIN, s.pkg, s.groupId, s.mult)
+            launchFloating(MODE_CHECKIN, s.pkg, s.groupId, s.mult, s.sinceCheck)
         }
     }
 
-    private fun launchFloating(mode: String, pkg: String, groupId: Long, mult: Int) {
+    private fun launchFloating(mode: String, pkg: String, groupId: Long, mult: Int, sinceCheck: Int = 0) {
         floatVisible = true
         val i = Intent(this, FloatingActivity::class.java).apply {
             addFlags(
@@ -362,6 +413,7 @@ class GuardService : AccessibilityService() {
             putExtra(EXTRA_PKG, pkg)
             putExtra(EXTRA_GROUP, groupId)
             putExtra(EXTRA_MULT, mult)
+            putExtra(EXTRA_SINCE, sinceCheck)
         }
         handler.removeCallbacks(launchTimeout)
         handler.postDelayed(launchTimeout, 3000)

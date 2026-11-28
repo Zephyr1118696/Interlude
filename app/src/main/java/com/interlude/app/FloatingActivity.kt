@@ -1,7 +1,9 @@
 package com.interlude.app
 
+import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Bundle
+import android.os.PowerManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -23,7 +25,8 @@ class FloatingActivity : ComponentActivity() {
         pkg = i.getStringExtra(GuardService.EXTRA_PKG) ?: "",
         groupId = i.getLongExtra(GuardService.EXTRA_GROUP, -1L),
         mult = i.getIntExtra(GuardService.EXTRA_MULT, 1),
-        launchId = launchId
+        launchId = launchId,
+        sinceCheck = i.getIntExtra(GuardService.EXTRA_SINCE, 0)
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,7 +66,11 @@ class FloatingActivity : ComponentActivity() {
     private fun continuePressed(over: Boolean) {
         val p = params.value
         val svc = GuardService.instance
-        if (p.mode == MODE_CHECKIN) svc?.onCheckinContinue() else svc?.onContinue(p.pkg, p.groupId, over, p.mult)
+        when (p.mode) {
+            MODE_CHECKIN -> svc?.onCheckinContinue()
+            MODE_SLEEP -> svc?.onSleepContinue(p.pkg, p.groupId)
+            else -> svc?.onContinue(p.pkg, p.groupId, over, p.mult)
+        }
         finish()
     }
 
@@ -88,10 +95,19 @@ class FloatingActivity : ComponentActivity() {
         finish()
     }
 
-    /** Leaving the window (Home, Recents, another app) closes it. */
+    /** A real leave (Home, Recents) closes the window. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!isFinishing && !isChangingConfigurations) finish()
+    }
+
+    /** Leaving the window closes it, except when the screen is off or locked: keep it for when the screen returns. */
     override fun onStop() {
         super.onStop()
-        if (!isFinishing && !isChangingConfigurations) finish()
+        val pm = getSystemService(PowerManager::class.java)
+        val km = getSystemService(KeyguardManager::class.java)
+        val interactive = pm.isInteractive && !km.isKeyguardLocked
+        if (!isFinishing && !isChangingConfigurations && interactive) finish()
     }
 
     override fun onDestroy() {

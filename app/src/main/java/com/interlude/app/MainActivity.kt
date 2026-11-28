@@ -5,7 +5,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
@@ -23,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -77,19 +80,33 @@ fun InterludeRoot(resumeTick: Int) {
     var showPerms by rememberSaveable { mutableStateOf(!Perms.criticalGranted(ctx)) }
     var tab by rememberSaveable { mutableStateOf(0) }
     var askConsent by remember { mutableStateOf(false) }
+    // The tour: -1 means it is not showing. It starts by itself once, after the first-run setup, and can be replayed from Settings.
+    var tourStep by rememberSaveable { mutableIntStateOf(-1) }
+    LaunchedEffect(st.setupDone, st.tourDone) {
+        if (st.setupDone && !st.tourDone && tourStep < 0) {
+            tab = 0
+            tourStep = 0
+        }
+    }
+    val targets = remember { TourTargets() }
     // Accessibility already on but no agreement yet (for example an earlier install): ask now.
     LaunchedEffect(perms.accessibility, st.consent, showPerms) {
         if (perms.accessibility && !st.consent && !showPerms) askConsent = true
     }
 
     InterludeTheme(effectivePalette(st), st.settings.mode, st.settings.font) {
+      CompositionLocalProvider(LocalTourTargets provides targets) {
         val c = MaterialTheme.colorScheme
         Surface(Modifier.fillMaxSize(), color = c.background) {
-            if (showPerms) {
+            if (!st.setupDone) {
+                // A new user: the guided setup. Skipping it, or finishing, marks it done.
+                SetupFlow(perms, onRefresh = { localTick += 1 }, onFinished = { showPerms = false; Store.setSetupDone() })
+            } else if (showPerms) {
                 Box(Modifier.fillMaxSize().systemBarsPadding()) {
                     PermissionsScreen(perms, onRefresh = { localTick += 1 }, onDone = { showPerms = false })
                 }
             } else {
+              Box(Modifier.fillMaxSize()) {
                 val tabs: List<Pair<String, ImageVector>> = listOf(
                     "Dashboard" to Icons.Filled.Home,
                     "Tasks" to Icons.Filled.Check,
@@ -103,6 +120,7 @@ fun InterludeRoot(resumeTick: Int) {
                         NavigationBar(containerColor = c.surface) {
                             tabs.forEachIndexed { i, (label, icon) ->
                                 NavigationBarItem(
+                                    modifier = Modifier.tourTarget("tab$i"),
                                     selected = tab == i,
                                     onClick = { tab = i },
                                     icon = { Icon(icon, contentDescription = label) },
@@ -128,7 +146,9 @@ fun InterludeRoot(resumeTick: Int) {
                         }
                     }
                 ) { padding ->
-                    Box(Modifier.padding(padding).fillMaxSize()) {
+                    // With edge-to-edge, Android no longer resizes the window for the keyboard, so the screen
+                    // must do it. consumeWindowInsets stops the bottom bar's height being counted twice.
+                    Box(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()) {
                         if (askConsent && !st.consent) {
                             AccessibilityConsentDialog(
                                 onAgree = { Store.setConsent(true); askConsent = false },
@@ -136,15 +156,31 @@ fun InterludeRoot(resumeTick: Int) {
                             )
                         }
                         when (tab) {
-                            0 -> DashboardScreen(st, needsSetup = !perms.critical || !st.consent, onSetup = { showPerms = true })
+                            0 -> DashboardScreen(
+                                st,
+                                needsSetup = !perms.critical || !st.consent,
+                                onSetup = { showPerms = true },
+                                onOpenTasks = { tab = 1 },
+                                onOpenApps = { tab = 3 }
+                            )
                             1 -> TasksScreen(st)
                             2 -> CalendarScreen(st)
                             3 -> AppsScreen(st)
-                            else -> SettingsScreen(st, perms, onPermissions = { showPerms = true })
+                            else -> SettingsScreen(st, perms, onPermissions = { showPerms = true }, onTour = { tab = 0; tourStep = 0 })
                         }
                     }
                 }
+                if (tourStep >= 0) {
+                    TourOverlay(
+                        step = tourStep,
+                        onStep = { tourStep = it },
+                        onOpenTab = { tab = it },
+                        onEnd = { tourStep = -1; Store.setTourDone(true) }
+                    )
+                }
+              }
             }
         }
+      }
     }
 }

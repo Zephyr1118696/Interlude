@@ -1,23 +1,12 @@
 # Interlude
 
-**Version 1.5** · Android 10 and newer
+**Version 1.0** · Android 10 and newer
 
 Interlude is an app blocker that slows you down instead of locking you out. When you open an app you have
 chosen to guard, a floating card appears with a countdown, your tasks and your time left for the day.
 Get your tasks done and the wait gets shorter.
 
 Everything stays on your phone. Interlude has no account, no ads, no analytics and no internet permission.
-
-## What's new in 1.5
-
-- **Choose your font.** Settings > Font has 8 presets, each previewed in its own typeface: Inter, Nunito,
-  Quicksand, Space Grotesk, Lora, Courier Prime, Patrick Hand and Caveat. The choice applies to the whole
-  app and to the pause window.
-- **The Deadlines widget is now a Gantt chart.** See every important deadline as a bar on a timeline, with
-  time used and time left, a "now" line, and colours that warn you as a deadline gets close.
-- **More reliable Deadlines widget.** It no longer gets stuck on "loading".
-- **The "Interlude is on" notification stays.** If you swipe it away (Android 14 and newer allow this), it comes
-  straight back. To remove it, turn off Settings > Status notification.
 
 ## Features
 
@@ -28,10 +17,11 @@ Everything stays on your phone. Interlude has no account, no ads, no analytics a
   over breaks your streak and each extra open doubles the wait.
 - **Streaks and Freeze.** A day counts at midnight. Freeze skips the pauses for a while, but it breaks your streak.
 - **Deadlines and reminders.** Important tasks can have a deadline and a reminder with Mark done and Snooze buttons.
-- **Calendar.** A month view with a dot on every day that has a deadline.
-- **Two home-screen widgets:** a Tasks widget and a Deadlines Gantt chart.
+- **Calendar.** A month view with a dot on every day that has an unfinished deadline.
+- **Three home-screen widgets:** Tasks, Routines (your last 7 days, with the streak) and Deadlines (a Gantt chart).
 - **Themes.** Five colours for everyone (Graphite, Sage, Clay, Ochre, Rose), light or dark or follow the phone.
   Supporters also get Olive and Sand.
+- **Fonts.** Eight bundled fonts, applied to the whole app and the pause window.
 
 ## Install
 
@@ -75,6 +65,7 @@ Android's Accessibility settings.
 Long-press your home screen, choose **Widgets > Interlude**.
 
 - **Tasks:** every unfinished task. Tap the circle to check one off. Tap + to open the app and add one.
+- **Routines:** one row per routine task over the last 7 days, with your streak. Tap the last circle in a row to tick that task for today.
 - **Deadlines (Gantt chart):** one row per important task with a deadline.
   - The bar runs from when you added the task to its deadline.
   - The solid part is the time already used. The faded part is the time left.
@@ -83,7 +74,7 @@ Long-press your home screen, choose **Widgets > Interlude**.
   - Make the widget taller to see more rows, or wider to see more days. Extra tasks collapse into "+N more".
   - Tasks added before 1.5 have no start time, so they show a 1-day bar ending at their deadline.
 
-Both widgets follow your light or dark setting and update whenever a task changes. Android also refreshes
+All three widgets follow your light or dark setting and update whenever a task changes. Android also refreshes
 them about every 30 minutes. Widgets use the phone's own font, and the Deadlines chart uses Inter, because
 Android does not let widgets use a custom font.
 
@@ -122,23 +113,6 @@ Handwriting fonts look a little smaller than Inter at the same size.
 - **A widget looks wrong after an update.** Remove it and add it again.
 - **To test quickly,** set a group's limit and "Time check every" to 5 minutes.
 
-## Version history
-
-**1.5** Font picker with 8 fonts. Deadlines widget is a Gantt chart and no longer gets stuck loading. Tasks now
-record when they were added. The status notification returns if swiped away.
-
-**1.4** New look: flat colours, muted accents, one typeface, plain-language text, and widgets that follow
-light and dark mode.
-
-**1.3** Calendar tab. Tasks and Deadlines home-screen widgets. Google Play tips for supporters.
-
-**1.2** Keep-alive notification and a watchdog that alerts you if Accessibility is turned off. Time checks that
-survive quick re-opens. Support Interlude with Supporter badge and two extra themes.
-
-**1.1** Consent screen before Accessibility, in-app privacy policy, and Withdraw consent.
-
-**1.0** First release.
-
 ## Building from source
 
 1. Install Android Studio: https://developer.android.com/studio
@@ -159,6 +133,7 @@ Kotlin and Jetpack Compose, `minSdk 29`. Publishing to Google Play needs `compil
 - `MainActivity.kt`, `Screens.kt`, `CalendarScreen.kt`, `PermissionsScreen.kt`, `Components.kt`: the app screens
 - `Theme.kt`, `Fonts.kt`: colours, type and the font list (to add a font, put a `.ttf` in `res/font` and add one line to `FontChoices`)
 - `TodoWidgetProvider.kt`, `TodoRemoteViewsService.kt`: the Tasks widget
+- `RoutineWidgetProvider.kt`, `RoutineRemoteViewsService.kt`: the Routines widget
 - `CalendarWidgetProvider.kt`, `GanttRenderer.kt`: the Deadlines Gantt widget
 - `WidgetTheme.kt`: widget colours
 - `Support.kt`, `Billing.kt`, `Legal.kt`: Supporter options and the in-app policies

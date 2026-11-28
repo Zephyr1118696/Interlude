@@ -18,6 +18,7 @@ import java.util.Locale
 object Store {
     private const val PREFS = "interlude_state"
     private const val KEY = "state_v1"
+    private const val KEY_BACKUP = "state_v1_backup"
 
     private var prefs: SharedPreferences? = null
     private val _state = MutableStateFlow(AppState())
@@ -31,8 +32,37 @@ object Store {
         prefs = p
         val raw = p.getString(KEY, null)
         val loaded = if (raw != null) runCatching { stateFromJson(JSONObject(raw)) }.getOrNull() else null
+        // Keep the unreadable save before starting blank, so a bad field can never destroy the only copy.
+        if (raw != null && loaded == null) p.edit().putString(KEY_BACKUP, raw).apply()
         _state.value = loaded ?: AppState(dayKey = LocalDate.now().toString())
         ensureDay()
+        startRoutineTracking()
+    }
+
+    /**
+     * Runs on every start. Marks the day recording began, and counts anything already ticked today
+     * (so a routine ticked just before updating is not lost). Safe to run again and again.
+     */
+    private fun startRoutineTracking() {
+        val today = Routine.today()
+        val s = _state.value
+        var changed = false
+        val tasks = s.tasks.map { t ->
+            if (t.cat == Cat.ROUTINE && t.done && today !in t.doneDays) {
+                changed = true
+                t.copy(doneDays = Routine.withDay(t.doneDays, today, true))
+            } else t
+        }
+        val since = if (s.routineSince == 0L) today else s.routineSince
+        if (changed || since != s.routineSince) change { it.copy(tasks = tasks, routineSince = since) }
+        refreshRoutineBest()
+    }
+
+    /** Remembers the longest routine streak. Call after anything that can change it. */
+    private fun refreshRoutineBest() {
+        val s = _state.value
+        val now = Routine.streak(s.tasks, Routine.today(), s.routineSince)
+        if (now > s.routineBest) change { it.copy(routineBest = now) }
     }
 
     /** Write the current state to disk. Usage ticks skip this and call it every few seconds instead. */
@@ -48,11 +78,12 @@ object Store {
     }
 
     /** Tasks changed, so tell both widgets to redraw. Cheap to call; no-ops if no widget is placed. */
-    private fun pokeWidgets() {
+    fun pokeWidgets() {
         val ctx = appContext ?: return
         try {
             TodoWidgetProvider.updateAll(ctx)
             CalendarWidgetProvider.updateAll(ctx)
+            RoutineWidgetProvider.updateAll(ctx)
         } catch (e: Exception) {
             // widgets are optional; never let this break the app
         }
@@ -60,7 +91,6 @@ object Store {
 
     /* ---------- Lookups ---------- */
 
-    fun groupOf(pkg: String): Group? = _state.value.groups.firstOrNull { pkg in it.apps }
     fun groupById(id: Long): Group? = _state.value.groups.firstOrNull { it.id == id }
     fun taskById(id: Long): Task? = _state.value.tasks.firstOrNull { it.id == id }
     fun isFrozen(): Boolean = _state.value.freezeUntil > System.currentTimeMillis()
@@ -81,7 +111,7 @@ object Store {
         var groups = s.groups
         val hist = streak.history.toMutableList()
         var guard = 0
-        while (d!!.isBefore(today) && guard++ < 30) {
+        while (d!!.isBefore(today) && guard++ < Routine.KEEP.toInt()) {
             val ok = !streak.brokenToday
             hist.add(DayRec(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()), ok))
             var current = streak.current
@@ -93,8 +123,8 @@ object Store {
             streak = streak.copy(current = current, best = best, brokenToday = false, reason = "")
             groups = groups.map { it.copy(usedSec = 0L, overOpens = 0) }
             tasks = tasks
-                .map { if (it.cat == Cat.ROUTINE) it.copy(done = false) else it }
-                .filter { !(it.done && it.cat != Cat.ROUTINE) }
+                // Repeating routines start fresh each day. One that doesn't repeat stays in the list, marked done.
+                .map { if (it.cat == Cat.ROUTINE && it.repeatMask != Schedule.ONCE) it.copy(done = false, doneDay = null) else it }
             d = d.plusDays(1)
         }
         streak = streak.copy(history = hist.takeLast(7))
@@ -104,6 +134,8 @@ object Store {
                 pauses = 0, closed = 0, dayKey = today.toString()
             )
         }
+        // A new day: routine tasks were reset and the widgets' week has moved on by a day.
+        pokeWidgets()
     }
 
     /* ---------- Tasks ---------- */
@@ -115,11 +147,18 @@ object Store {
         return if (r > now) r else null
     }
 
-    fun addTask(ctx: Context, name: String, cat: Cat, due: Long?, remindMin: Int?) {
+    fun addTask(
+        ctx: Context, name: String, cat: Cat, due: Long?, remindMin: Int?,
+        startBy: Long? = null, routineAt: Long? = null, repeatMask: Int = Schedule.EVERY_DAY
+    ) {
         val now = System.currentTimeMillis()
         var created: Task? = null
         change { s ->
             val hasDue = cat == Cat.IMPORTANT && due != null
+            // Start by is for important tasks only, and never after the deadline.
+            val start = if (cat == Cat.IMPORTANT) startBy?.let { if (due != null) minOf(it, due) else it } else null
+            // A time and repeat are for routines only. Without a time a routine stays a plain daily routine.
+            val at = if (cat == Cat.ROUTINE) routineAt else null
             val t = Task(
                 id = s.nextId,
                 name = name,
@@ -127,25 +166,36 @@ object Store {
                 due = if (hasDue) due else null,
                 remindMin = if (hasDue) remindMin else null,
                 remindAt = if (hasDue) computeRemind(due, remindMin, now) else null,
-                start = now
+                start = now,
+                startBy = start,
+                startNotified = start != null && start <= now, // too late to notify about
+                routineAt = at,
+                repeatMask = if (at != null) repeatMask else Schedule.EVERY_DAY
             )
             created = t
             s.copy(tasks = s.tasks + t, nextId = s.nextId + 1)
         }
         created?.let { Reminders.schedule(ctx, it) }
+        refreshRoutineBest()
         pokeWidgets()
     }
 
     fun toggleTask(ctx: Context, id: Long) {
-        change { s -> s.copy(tasks = s.tasks.map { if (it.id == id) it.copy(done = !it.done) else it }) }
+        ensureDay() // a tick just after midnight must land on the new day
+        val today = Routine.today()
+        change { s -> s.copy(tasks = s.tasks.map { if (it.id == id) it.withDone(!it.done, today) else it }) }
         taskById(id)?.let { Reminders.schedule(ctx, it); if (it.done) Reminders.dismiss(ctx, id) }
+        refreshRoutineBest()
         pokeWidgets()
     }
 
     fun setDone(ctx: Context, id: Long, done: Boolean) {
-        change { s -> s.copy(tasks = s.tasks.map { if (it.id == id) it.copy(done = done) else it }) }
+        ensureDay()
+        val today = Routine.today()
+        change { s -> s.copy(tasks = s.tasks.map { if (it.id == id) it.withDone(done, today) else it }) }
         taskById(id)?.let { Reminders.schedule(ctx, it) }
         if (done) Reminders.dismiss(ctx, id)
+        refreshRoutineBest()
         pokeWidgets()
     }
 
@@ -153,25 +203,58 @@ object Store {
         change { s -> s.copy(tasks = s.tasks.filter { it.id != id }) }
         Reminders.cancel(ctx, id)
         Reminders.dismiss(ctx, id)
+        refreshRoutineBest()
         pokeWidgets()
     }
 
-    fun setDeadline(ctx: Context, id: Long, due: Long?, remindMin: Int?) {
+    /**
+     * Changes when a task matters. Important tasks: deadline, reminder and start by. Routines: time and repeat.
+     * Fields that do not belong to the task's category are ignored.
+     */
+    fun setPlan(ctx: Context, id: Long, due: Long?, remindMin: Int?, startBy: Long?, routineAt: Long?, repeatMask: Int) {
         val now = System.currentTimeMillis()
         change { s ->
-            s.copy(tasks = s.tasks.map {
-                if (it.id == id) it.copy(
-                    due = due,
-                    remindMin = if (due != null) remindMin else null,
-                    remindAt = computeRemind(due, remindMin, now),
-                    reminded = false
-                ) else it
+            s.copy(tasks = s.tasks.map { t ->
+                when {
+                    t.id != id -> t
+                    t.cat == Cat.IMPORTANT -> {
+                        val start = startBy?.let { if (due != null) minOf(it, due) else it }
+                        t.copy(
+                            due = due,
+                            remindMin = if (due != null) remindMin else null,
+                            remindAt = computeRemind(due, remindMin, now),
+                            reminded = false,
+                            startBy = start,
+                            // Notify again only if the start time moved to a future moment.
+                            startNotified = start != null && (start <= now || (start == t.startBy && t.startNotified))
+                        )
+                    }
+                    t.cat == Cat.ROUTINE -> t.copy(
+                        routineAt = routineAt,
+                        repeatMask = if (routineAt != null) repeatMask else Schedule.EVERY_DAY
+                    )
+                    else -> t
+                }
             })
         }
         Reminders.dismiss(ctx, id)
         val t = taskById(id)
         if (t != null) Reminders.schedule(ctx, t) else Reminders.cancel(ctx, id)
+        refreshRoutineBest()
         pokeWidgets()
+    }
+
+    /** The first-run setup was finished or skipped. */
+    fun setSetupDone() {
+        change { it.copy(setupDone = true) }
+    }
+
+    fun setTourDone(done: Boolean) {
+        change { it.copy(tourDone = done) }
+    }
+
+    fun markStartNotified(id: Long) {
+        change { s -> s.copy(tasks = s.tasks.map { if (it.id == id) it.copy(startNotified = true) else it }) }
     }
 
     fun markReminded(id: Long) {
@@ -188,17 +271,35 @@ object Store {
 
     /* ---------- Groups and usage ---------- */
 
-    fun addGroup(name: String, apps: List<String>) {
+    fun addGroup(
+        name: String, apps: List<String>, baseSec: Int, perTaskSec: Int, checkinMin: Int, strict: Boolean,
+        reminder: String = "", sleep: Sleep.Mode = Sleep.Mode.OFF
+    ) {
         change { s ->
             s.copy(
-                groups = s.groups + Group(id = s.nextId, name = name, apps = apps, limitMin = 60),
+                groups = s.groups + Group(
+                    id = s.nextId, name = name, apps = apps, limitMin = 60,
+                    baseSec = baseSec, perTaskSec = perTaskSec, checkinMin = checkinMin, strict = strict,
+                    reminder = cleanReminder(reminder), sleep = sleep
+                ),
                 nextId = s.nextId + 1
             )
         }
     }
 
-    fun updateGroup(id: Long, name: String, apps: List<String>) {
-        change { s -> s.copy(groups = s.groups.map { if (it.id == id) it.copy(name = name, apps = apps) else it }) }
+    fun updateGroup(
+        id: Long, name: String, apps: List<String>, baseSec: Int, perTaskSec: Int, checkinMin: Int, strict: Boolean,
+        reminder: String = "", sleep: Sleep.Mode = Sleep.Mode.OFF
+    ) {
+        change { s ->
+            s.copy(groups = s.groups.map {
+                if (it.id == id) it.copy(
+                    name = name, apps = apps,
+                    baseSec = baseSec, perTaskSec = perTaskSec, checkinMin = checkinMin, strict = strict,
+                    reminder = cleanReminder(reminder), sleep = sleep
+                ) else it
+            })
+        }
     }
 
     fun deleteGroup(id: Long) {
@@ -261,7 +362,10 @@ object Store {
     }
 
     fun setSettings(f: (Settings) -> Settings) {
+        val before = _state.value.settings
         change { it.copy(settings = f(it.settings)) }
+        val after = _state.value.settings
+        if (before.mode != after.mode || before.palette != after.palette) pokeWidgets()
     }
 
     fun clearAll(ctx: Context) {

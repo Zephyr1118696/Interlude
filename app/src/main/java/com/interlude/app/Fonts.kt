@@ -55,6 +55,3 @@ val FontChoices: List<FontDef> = listOf(
 
 /** Falls back to Inter, so a setting saved by another version never breaks the app. */
 fun fontOf(id: String): FontDef = FontChoices.firstOrNull { it.id == id } ?: FontChoices[0]
-
-/** Shown in the font list so each option is previewed with a real sentence. */
-const val FONT_SAMPLE = "Finish the reading, then scroll."

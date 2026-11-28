@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.telecom.TelecomManager
 
 data class PermState(
     val accessibility: Boolean,
@@ -71,8 +72,15 @@ object Perms {
     fun batteryIntent(ctx: Context) =
         Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + ctx.packageName))
 
+    /** Android's full list of apps (not one app's page). The Restricted-settings menu is reached from here. */
+    fun allAppsIntent() = Intent(Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS)
+
     fun batteryListIntent() = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
 
     fun appDetailsIntent(ctx: Context) =
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))
 }
+
+/** The phone's default dialer, so Sleep mode can never cover it. Null if Android won't say. */
+fun defaultDialerPackage(ctx: Context): String? =
+    try { ctx.getSystemService(TelecomManager::class.java)?.defaultDialerPackage } catch (e: Exception) { null }

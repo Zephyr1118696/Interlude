@@ -24,17 +24,16 @@ import kotlin.math.sqrt
  * Widgets (RemoteViews) cannot draw custom shapes, so the chart is painted onto a Bitmap and shown in an ImageView.
  * All coordinates below are in dp. The canvas is scaled to pixels once, at the start.
  *
- * Reading the chart: one row per important task with a deadline. The bar runs from when the task was added to its
- * deadline. The solid part is the time already used up, the faded part is the time left. The vertical line is now.
+ * Reading the chart: one row per important task with a deadline or a start-by. The bar starts at the start-by (or when
+ * the task was added) and ends at the deadline. It is faded before the task starts and solid from the start until now.
+ * A task with only a start-by has no end, so its bar runs to the edge with an arrow. The vertical line is now.
+ * The rules live in [Gantt] so they can be tested. This file only draws.
  */
 object GanttRenderer {
-    private const val DAY_MS = 24L * 3_600_000L
     private const val AXIS_H = 22f
     private const val ROW_H = 28f
     private const val BAR_H = 12f
     private const val MIN_BAR_W = 6f
-    private const val MIN_DAYS = 4
-    private const val MAX_DAYS = 14
 
     /** Tasks must already be filtered (important, not done, has a due date) and sorted by due date. */
     fun render(ctx: Context, tasks: List<Task>, chartW: Float, chartH: Float, now: Long): Bitmap {
@@ -77,14 +76,13 @@ object GanttRenderer {
             shown = tasks.take(n); more = tasks.size - n
         }
 
-        // Time window: from midnight today to the last deadline shown (at least 4 days, at most 14).
+        // Time window: from midnight today to the last deadline (or start-by) shown, at least 4 days and at most 14.
         val cal = Calendar.getInstance().apply {
             timeInMillis = now
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }
         val t0 = cal.timeInMillis
-        val lastDue = shown.maxOfOrNull { it.due ?: t0 } ?: t0
-        val days = (((lastDue - t0) / DAY_MS).toInt() + 1).coerceIn(MIN_DAYS, MAX_DAYS)
+        val days = Gantt.days(Gantt.lastMoment(shown, t0), t0)
         val boundaries = ArrayList<Long>(days + 1)
         boundaries.add(t0)
         repeat(days) { cal.add(Calendar.DAY_OF_MONTH, 1); boundaries.add(cal.timeInMillis) }
@@ -127,41 +125,44 @@ object GanttRenderer {
             val fm = label.fontMetrics
             canvas.drawText(name, 0f, cy - (fm.ascent + fm.descent) / 2f, label)
 
-            val due = t.due ?: return@forEachIndexed
-            val start = min(t.start ?: (due - DAY_MS), due)
-            val overdue = due < now
-            val color = when {
-                overdue -> overC
-                due - now < HOUR_MS -> soonC
-                else -> accent
+            val due = t.due
+            val openEnded = due == null // a start-by with no deadline: no end, so the bar runs to the right edge
+            val start = Gantt.startOf(t)
+            val color = when (Gantt.toneOf(t, now)) {
+                Gantt.Tone.OVERDUE -> overC
+                Gantt.Tone.SOON -> soonC
+                Gantt.Tone.NORMAL -> accent
             }
 
             var xs: Float
             var xe: Float
-            if (due < t0) {
+            if (due != null && due < t0) {
                 // Overdue since before today: a short stub at the left edge.
                 xs = x0; xe = x0 + MIN_BAR_W
             } else {
-                xs = xOf(max(start, t0)); xe = xOf(min(due, t1))
+                xs = xOf(max(start, t0))
+                xe = if (due != null) xOf(min(due, t1)) else x1
                 if (xe - xs < MIN_BAR_W) { xe = xs + MIN_BAR_W }
                 if (xe > x1) { xe = x1; xs = min(xs, x1 - MIN_BAR_W) }
             }
             bar.set(xs, cy - BAR_H / 2f, xe, cy + BAR_H / 2f)
 
-            // Whole span, faded (time left).
+            // The whole bar, faded. Before the task starts it stays faded all the way.
             fill.color = color; fill.alpha = 85
             canvas.drawRoundRect(bar, 4f, 4f, fill)
-            // Time already used, solid.
-            val used = xOf(min(now, due))
-            if (used > xs) {
-                canvas.save()
-                canvas.clipRect(xs, top, min(used, xe), top + ROW_H)
-                fill.color = color; fill.alpha = 255
-                canvas.drawRoundRect(bar, 4f, 4f, fill)
-                canvas.restore()
+            // From the start until now, solid.
+            if (Gantt.hasStarted(t, now)) {
+                val used = xOf(if (due != null) min(now, due) else now)
+                if (used > xs) {
+                    canvas.save()
+                    canvas.clipRect(xs, top, min(used, xe), top + ROW_H)
+                    fill.color = color; fill.alpha = 255
+                    canvas.drawRoundRect(bar, 4f, 4f, fill)
+                    canvas.restore()
+                }
             }
-            // Deadline is beyond the right edge: small arrow.
-            if (due > t1) {
+            // No deadline, or the deadline is beyond the right edge: small arrow.
+            if (openEnded || (due != null && due > t1)) {
                 val arrow = Path().apply {
                     moveTo(x1 - 6f, cy - 4f); lineTo(x1, cy); lineTo(x1 - 6f, cy + 4f); close()
                 }

@@ -5,12 +5,12 @@ plugins {
 
 android {
     namespace = "com.interlude.app"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.interlude.app"
         minSdk = 29
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 5
         versionName = "1.5"
     }
@@ -58,4 +58,6 @@ dependencies {
 
     // Play Billing: in-app tips for the Play Store build. See Billing.kt for setup steps.
     implementation("com.android.billingclient:billing-ktx:7.1.1")
+
+    testImplementation("junit:junit:4.13.2")
 }

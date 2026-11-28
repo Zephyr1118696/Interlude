@@ -50,10 +50,8 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             val now = System.currentTimeMillis()
             // Never let a bad read or a drawing error break the widget: fall back to the empty message.
             val tasks = try {
-                Store.init(ctx)
-                Store.state.value.tasks
-                    .filter { it.cat == Cat.IMPORTANT && !it.done && it.due != null }
-                    .sortedBy { it.due }
+                Store.init(ctx); Store.ensureDay()
+                Gantt.onChart(Store.state.value.tasks)
             } catch (e: Exception) {
                 emptyList()
             }
@@ -66,9 +64,11 @@ class CalendarWidgetProvider : AppWidgetProvider() {
 
             if (bitmap != null) {
                 views.setImageViewBitmap(R.id.w_cal_chart, bitmap)
+                val first = tasks.first()
+                val next = if (first.due != null) dueLabel(first, now) else Schedule.startLine(first, now)
                 views.setContentDescription(
                     R.id.w_cal_chart,
-                    "Deadline timeline. ${tasks.size} upcoming. Next: ${tasks.first().name}, ${dueLabel(tasks.first(), now)}."
+                    "Task timeline. ${tasks.size} on the chart. Next: ${first.name}, $next."
                 )
                 views.setViewVisibility(R.id.w_cal_chart, View.VISIBLE)
                 views.setViewVisibility(R.id.w_cal_empty, View.GONE)
@@ -98,7 +98,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-        Store.init(ctx)
+        Store.init(ctx); Store.ensureDay()
         ids.forEach { updateOne(ctx, mgr, it) }
     }
 
@@ -110,7 +110,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(ctx: Context, intent: Intent) {
         super.onReceive(ctx, intent)
-        Store.init(ctx)
+        Store.init(ctx); Store.ensureDay()
         if (intent.action == ACTION_REFRESH) updateAll(ctx)
     }
 }
