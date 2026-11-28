@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_rt_item_root"
+    android:layout_width="match_parent"
+    android:layout_height="32dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical">
+
+    <TextView
+        android:id="@+id/w_rt_name"
+        android:layout_width="88dp"
+        android:layout_height="wrap_content"
+        android:paddingEnd="6dp"
+        android:textSize="13sp"
+        android:maxLines="1"
+        android:ellipsize="end" />
+
+    <!-- Seven days, oldest on the left, today on the right. Only today's circle can be tapped. -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+            <ImageView
+                android:id="@+id/w_rt_c0"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_weight="1"
+                android:scaleType="centerInside"
+                android:src="@drawable/routine_blank" />
+            <ImageView
+                android:id="@+id/w_rt_c1"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_weight="1"
+                android:scaleType="centerInside"
+                android:src="@drawable/routine_blank" />
+            <ImageView
+                android:id="@+id/w_rt_c2"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_weight="1"
+                android:scaleType="centerInside"
+                android:src="@drawable/routine_blank" />
+            <ImageView
+                android:id="@+id/w_rt_c3"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_weight="1"
+                android:scaleType="centerInside"
+                android:src="@drawable/routine_blank" />
+            <ImageView
+                android:id="@+id/w_rt_c4"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_weight="1"
+                android:scaleType="centerInside"
+                android:src="@drawable/routine_blank" />
+            <ImageView
+                android:id="@+id/w_rt_c5"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_weight="1"
+                android:scaleType="centerInside"
+                android:src="@drawable/routine_blank" />
+            <ImageView
+                android:id="@+id/w_rt_c6"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_weight="1"
+                android:scaleType="centerInside"
+                android:src="@drawable/routine_blank" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/w_rt_score"
+        android:layout_width="30dp"
+        android:layout_height="wrap_content"
+        android:gravity="end"
+        android:textSize="12sp"
+        android:maxLines="1" />
+</LinearLayout>
