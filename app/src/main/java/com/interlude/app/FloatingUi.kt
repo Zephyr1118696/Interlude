@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -52,6 +53,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -86,14 +89,13 @@ fun FloatingRoot(
         return
     }
     val ctx = LocalContext.current
-    val appName = remember(p.launchId, p.pkg) { appLabel(ctx, p.pkg) }
     key(p.launchId) {
         // A reminder comes first on a time check only: a custom line, or the default one about
         // how long the app has been used without closing. Empty means none.
         val reminder = if (p.mode == MODE_CHECKIN) {
             when (cleanReminder(g.reminder)) {
                 "" -> null
-                DEFAULT_REMINDER -> "You've been using $appName for ${fmtSec(p.sinceCheck.coerceAtLeast(0))} without closing."
+                DEFAULT_REMINDER -> "You've been using ${g.name} for ${fmtSec(p.sinceCheck.coerceAtLeast(0))} nonstop"
                 else -> cleanReminder(g.reminder)
             }
         } else null
@@ -109,7 +111,7 @@ fun FloatingRoot(
                 enter = fadeIn(tween(350)) + scaleIn(tween(350), initialScale = 0.96f),
                 exit = fadeOut(tween(180))
             ) {
-                if (reminder != null) ReminderStage(reminder) { stage = 1 }
+                if (reminder != null) ReminderStage(reminder, st.settings.reminderAnim) { stage = 1 }
             }
             // The wait only starts once the card appears: its timer starts when the card is first shown.
             AnimatedVisibility(
@@ -124,21 +126,35 @@ fun FloatingRoot(
 }
 
 /** How long the reminder stays before the wait begins. */
-private const val REMINDER_MS = 2000
+private const val REMINDER_MS = 3000    
 
 /**
  * The reminder the user wrote for the group: a short pause before the wait. It moves on by itself after about
  * two seconds, or sooner on a tap anywhere. A thin line empties to show the time left.
  */
 @Composable
-private fun ReminderStage(text: String, onDone: () -> Unit) {
+private fun ReminderStage(text: String, style: String, onDone: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
     var running by remember { mutableStateOf(false) }
-    val left by animateFloatAsState(if (running) 0f else 1f, tween(REMINDER_MS, easing = LinearEasing), label = "reminder")
+    var spinning by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
+    var pulsed by remember { mutableStateOf(false) }
+    var showContent by remember { mutableStateOf(false) }
+    val spin by animateFloatAsState(if (spinning || expanded) 360f else 0f, tween(500, easing = LinearEasing), label = "spin")
+    val pulse by animateFloatAsState(if (pulsed) 1.15f else 1f, tween(250, easing = LinearEasing), label = "pulse")
+    val left by animateFloatAsState(if (running) 0f else 1f, tween(REMINDER_MS - 500, easing = LinearEasing), label = "reminder")
+    val cardWidth by androidx.compose.animation.core.animateDpAsState(if (expanded) 420.dp else 160.dp, tween(300), label = "cardw")
+    val corner by androidx.compose.animation.core.animateDpAsState(if (expanded) 24.dp else 80.dp, tween(300), label = "corner")
+    val cardShape = RoundedCornerShape(corner)
     LaunchedEffect(Unit) {
-        running = true
-        delay(REMINDER_MS.toLong())
+        when (style) {
+            "circle" -> { spinning = true; delay(500); expanded = true; running = true; showContent = true }
+            "pulse" -> { pulsed = true; delay(500); expanded = true; running = true; showContent = true }
+            "rectangle" -> { spinning = true; expanded = true; running = true; delay(500); showContent = true; spinning = false }
+            else -> { expanded = true; running = true; showContent = true }
+        }
+        delay(REMINDER_MS.toLong() - 500)
         onDone()
     }
     Box(
@@ -146,18 +162,54 @@ private fun ReminderStage(text: String, onDone: () -> Unit) {
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Continue") { onDone() },
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(c.background)
-                .border(1.dp, c.outline, shape).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(text, fontSize = 24.sp, fontWeight = FontWeight.Medium, color = c.onSurface, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(20.dp))
-            Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(c.outline)) {
-                Box(Modifier.fillMaxWidth(left).fillMaxHeight().background(c.primary))
+        if (style == "rectangle") {
+            Column(
+                Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(c.background)
+                    .border(1.dp, c.outline, shape).padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground),
+                    contentDescription = null,
+                    modifier = Modifier.size(72.dp).clip(androidx.compose.foundation.shape.CircleShape).rotate(spin)
+                )
+                AnimatedVisibility(visible = showContent, enter = fadeIn(tween(400)) + androidx.compose.animation.expandVertically(tween(400))) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Spacer(Modifier.height(16.dp))
+                        Text(text, fontSize = 22.sp, fontWeight = FontWeight.Medium, color = c.onSurface, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(20.dp))
+                        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(c.outline)) {
+                            Box(Modifier.fillMaxWidth(left).fillMaxHeight().background(c.primary))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text("Tap to continue", fontSize = 12.sp, color = c.onSurfaceVariant)
+                    }
+                }
             }
-            Spacer(Modifier.height(8.dp))
-            Text("Tap to continue", fontSize = 12.sp, color = c.onSurfaceVariant)
+        } else {
+            Column(
+                Modifier.width(cardWidth).clip(cardShape).background(c.background)
+                    .border(1.dp, c.outline, cardShape).padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground),
+                    contentDescription = null,
+                    modifier = Modifier.size(if (expanded) 72.dp else 96.dp).clip(androidx.compose.foundation.shape.CircleShape).rotate(spin).scale(pulse)
+                )
+                AnimatedVisibility(visible = expanded, enter = fadeIn(tween(300)) + androidx.compose.animation.expandVertically(tween(300))) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Spacer(Modifier.height(16.dp))
+                        Text(text, fontSize = 22.sp, fontWeight = FontWeight.Medium, color = c.onSurface, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(20.dp))
+                        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(c.outline)) {
+                            Box(Modifier.fillMaxWidth(left).fillMaxHeight().background(c.primary))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text("Tap to continue", fontSize = 12.sp, color = c.onSurfaceVariant)
+                    }
+                }
+            }
         }
     }
 }
@@ -304,6 +356,10 @@ private fun FloatingCard(
 
     var showAdd by remember { mutableStateOf(false) }
     var showFreeze by remember { mutableStateOf(false) }
+    var showTasks by remember { mutableStateOf(false) }
+    LaunchedEffect(waiting) {
+        if (waiting) { delay(1000); showTasks = true } else showTasks = false
+    }
 
     val remaining = g.remainingSec
     val limit = g.limitSec
@@ -369,6 +425,7 @@ private fun FloatingCard(
                             if (raw * p.mult > MAX_WAIT) calc += " (capped at ${fmtSec(MAX_WAIT)})"
                         }
                         Text(calc, fontSize = 14.sp, color = c.onSurfaceVariant)
+                        Spacer(Modifier.height(12.dp))
                     }
                 }
 
@@ -390,6 +447,60 @@ private fun FloatingCard(
                         color = t.fg,
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(t.bg).padding(12.dp)
                     )
+                }
+
+                /* Tasks: the mechanism to shorten the wait, shown right after the countdown. */
+                androidx.compose.animation.AnimatedVisibility(visible = waiting && showTasks, enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(400)) + androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(400))) {
+                    Spacer(Modifier.height(12.dp))
+                    AppCard {
+                        Column {
+                            Text(
+                                if (counted > 0) "Finish a task to cut ${per}s off the wait"
+                                else if (listedTasks.isNotEmpty()) "No tasks are adding time" else "No tasks yet",
+                                fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            val order = compareBy<Task>({ it.cat.order }, { it.due ?: Long.MAX_VALUE }, { it.id })
+                            val list = listedTasks.filter { !it.done }.sortedWith(order) + listedTasks.filter { it.done }.sortedWith(order)
+                            if (list.isEmpty()) {
+                                Text("With no tasks, the wait is just the base time.", fontSize = 14.sp, color = c.onSurfaceVariant)
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    list.take(6).forEach { t ->
+                                        TaskRow(
+                                            task = t, now = now, colors = mainTaskColors(),
+                                            onToggle = { Store.toggleTask(ctx, t.id) },
+                                            note = when {
+                                                t.done -> null
+                                                t.cat == Cat.OPTIONAL -> null
+                                                else -> Schedule.countsFrom(t, openedAt)?.let { "Adds time from " + fmtAbs(it, openedAt) }
+                                            }
+                                        )
+                                    }
+                                }
+                                if (list.size > 6) {
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("+ ${list.size - 6} more in Tasks", fontSize = 14.sp, color = c.onSurfaceVariant)
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                if (showAdd) "Hide" else "Add a task",
+                                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.primary,
+                                modifier = Modifier.clickable { showAdd = !showAdd }.padding(vertical = 8.dp)
+                            )
+                            if (showAdd) {
+                                AddTaskForm(listOf(Cat.IMPORTANT, Cat.OPTIONAL), mainFormColors()) { name, cat, plan ->
+                                    Store.addTask(ctx, name, cat, plan.due, plan.remindMin, plan.startBy, plan.routineAt, plan.repeatMask)
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "A new important task adds ${per}s to the wait. An optional task adds nothing.",
+                                    fontSize = 14.sp, color = c.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
                 }
 
                 /* Time left today */
@@ -429,60 +540,6 @@ private fun FloatingCard(
                     Stat("${listedTasks.count { it.done }}/${listedTasks.size}", "tasks done", Modifier.weight(1f))
                 }
 
-                /* Tasks */
-                if (waiting) {
-                    Spacer(Modifier.height(12.dp))
-                    AppCard {
-                        Column {
-                            Text(
-                                if (counted > 0) "Finish a task to cut ${per}s off the wait"
-                                else if (listedTasks.isNotEmpty()) "No tasks are adding time" else "No tasks yet",
-                                fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            val order = compareBy<Task>({ it.cat.order }, { it.due ?: Long.MAX_VALUE }, { it.id })
-                            val list = listedTasks.filter { !it.done }.sortedWith(order) + listedTasks.filter { it.done }.sortedWith(order)
-                            if (list.isEmpty()) {
-                                Text("With no tasks, the wait is just the base time.", fontSize = 14.sp, color = c.onSurfaceVariant)
-                            } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    list.take(6).forEach { t ->
-                                        TaskRow(
-                                            task = t, now = now, colors = mainTaskColors(),
-                                            onToggle = { Store.toggleTask(ctx, t.id) },
-                                            note = when {
-                                                t.done -> null
-                                                t.cat == Cat.OPTIONAL -> "Adds no time"
-                                                // Scheduled and not started yet: say when it will start to count.
-                                                else -> Schedule.countsFrom(t, openedAt)?.let { "Adds time from " + fmtAbs(it, openedAt) }
-                                            }
-                                        )
-                                    }
-                                }
-                                if (list.size > 6) {
-                                    Spacer(Modifier.height(8.dp))
-                                    Text("+ ${list.size - 6} more in Tasks", fontSize = 14.sp, color = c.onSurfaceVariant)
-                                }
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                if (showAdd) "Hide" else "Add a task",
-                                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.primary,
-                                modifier = Modifier.clickable { showAdd = !showAdd }.padding(vertical = 8.dp)
-                            )
-                            if (showAdd) {
-                                AddTaskForm(listOf(Cat.IMPORTANT, Cat.OPTIONAL), mainFormColors()) { name, cat, plan ->
-                                    Store.addTask(ctx, name, cat, plan.due, plan.remindMin, plan.startBy, plan.routineAt, plan.repeatMask)
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    "A new important task adds ${per}s to the wait. An optional task adds nothing.",
-                                    fontSize = 14.sp, color = c.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
             }
 
             /* Buttons */
@@ -493,18 +550,24 @@ private fun FloatingCard(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (waiting) {
-                    Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-                        Text("Close $appName")
-                    }
-                    OutlinedButton(
-                        onClick = { onContinue(over) },
-                        enabled = ready,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            if (ready) (if (mode == MODE_CHECKIN) "Keep using $appName" else "Open $appName")
-                            else "Open $appName in ${fmtSec(rem)}"
-                        )
+                    if (ready) {
+                        Button(onClick = { onContinue(over) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (mode == MODE_CHECKIN) "Keep using $appName" else "Open $appName")
+                        }
+                        OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
+                            Text("Close $appName")
+                        }
+                    } else {
+                        Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
+                            Text("Close $appName")
+                        }
+                        OutlinedButton(
+                            onClick = { onContinue(over) },
+                            enabled = false,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Open $appName in ${fmtSec(rem)}")
+                        }
                     }
                 } else {
                     Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("OK") }

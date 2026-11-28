@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.animation.togetherWith
 
 class MainActivity : ComponentActivity() {
 
@@ -155,18 +156,30 @@ fun InterludeRoot(resumeTick: Int) {
                                 onDecline = { askConsent = false }
                             )
                         }
-                        when (tab) {
-                            0 -> DashboardScreen(
-                                st,
-                                needsSetup = !perms.critical || !st.consent,
-                                onSetup = { showPerms = true },
-                                onOpenTasks = { tab = 1 },
-                                onOpenApps = { tab = 3 }
-                            )
-                            1 -> TasksScreen(st)
-                            2 -> CalendarScreen(st)
-                            3 -> AppsScreen(st)
-                            else -> SettingsScreen(st, perms, onPermissions = { showPerms = true }, onTour = { tab = 0; tourStep = 0 })
+                        androidx.compose.animation.AnimatedContent(
+                            targetState = tab,
+                            transitionSpec = {
+                                val dir = if (targetState > initialState) 1 else -1
+                                (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(80)) { dir * it / 8 } +
+                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(60))) togetherWith
+                                    (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(80)) { -dir * it / 8 } +
+                                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(60)))
+                            },
+                            label = "tab"
+                        ) { t ->
+                            when (t) {
+                                0 -> DashboardScreen(
+                                    st,
+                                    needsSetup = !perms.critical || !st.consent,
+                                    onSetup = { showPerms = true },
+                                    onOpenTasks = { tab = 1 },
+                                    onOpenApps = { tab = 3 }
+                                )
+                                1 -> TasksScreen(st)
+                                2 -> CalendarScreen(st)
+                                3 -> AppsScreen(st)
+                                else -> SettingsScreen(st, perms, onPermissions = { showPerms = true }, onTour = { tab = 0; tourStep = 0 })
+                            }
                         }
                     }
                 }

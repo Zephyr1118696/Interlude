@@ -316,20 +316,23 @@ private fun FirmnessPage(
                 InfoButton("A line you write yourself, a default one that says how long the app has been used without closing, or none. It shows for about 2 seconds before the wait at every time check. Tap it to skip.")
             }
             Gap(4)
+            var rMode by rememberSaveable { mutableIntStateOf(when (reminder) { DEFAULT_REMINDER -> 0; "" -> 2; else -> 1 }) }
+            var customText by rememberSaveable { mutableStateOf(if (reminder == DEFAULT_REMINDER || reminder.isEmpty()) "" else reminder) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Pill("Default", reminder == DEFAULT_REMINDER, mainPillColors()) { onReminder(DEFAULT_REMINDER) }
-                Pill("Off", reminder.isEmpty(), mainPillColors()) { onReminder("") }
+                Pill("Default", rMode == 0, mainPillColors()) { rMode = 0; onReminder(DEFAULT_REMINDER) }
+                Pill("Custom", rMode == 1, mainPillColors()) { rMode = 1; if (customText.isNotEmpty()) onReminder(customText) }
+                Pill("Off", rMode == 2, mainPillColors()) { rMode = 2; onReminder("") }
             }
             Gap(4)
-            if (reminder != DEFAULT_REMINDER) {
+            if (rMode == 1) {
                 OutlinedTextField(
-                    value = reminder,
-                    onValueChange = { if (it.length <= MAX_REMINDER) onReminder(it) },
+                    value = customText,
+                    onValueChange = { if (it.length <= MAX_REMINDER) { customText = it; onReminder(it) } },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
                     maxLines = 3,
                     placeholder = { Text("Is this how I want to spend my time?") },
-                    supportingText = { Text("${reminder.length}/$MAX_REMINDER") }
+                    supportingText = { Text("${customText.length}/$MAX_REMINDER") }
                 )
             }
             Gap(8)

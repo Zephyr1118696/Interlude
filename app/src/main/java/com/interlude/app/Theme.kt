@@ -74,10 +74,11 @@ val Palettes = listOf(
     PaletteDef("graphite", "Graphite", Color(0xFF3B3B38), Color(0xFFCFCEC8), Color(0xFF1A1A18)),
     PaletteDef("sage", "Sage", Color(0xFF4E6B5A), Color(0xFF9DB8A6), Color(0xFF12201A)),
     PaletteDef("clay", "Clay", Color(0xFF9C5F47), Color(0xFFD7A48F), Color(0xFF2A1710)),
-    PaletteDef("ochre", "Ochre", Color(0xFF8C6D1F), Color(0xFFCDB061), Color(0xFF261D05)),
     PaletteDef("rose", "Rose", Color(0xFF9A5566), Color(0xFFD6A0AE), Color(0xFF2A1219)),
-    PaletteDef("olive", "Olive", Color(0xFF667338), Color(0xFFB4C27A), Color(0xFF1E2409), locked = true),
-    PaletteDef("sand", "Sand", Color(0xFF7D6E51), Color(0xFFCDBD9B), Color(0xFF241D0E), locked = true)
+    PaletteDef("olive", "Olive", Color(0xFF667338), Color(0xFFB4C27A), Color(0xFF1E2409)),
+    PaletteDef("sand", "Sand", Color(0xFF7D6E51), Color(0xFFCDBD9B), Color(0xFF241D0E)),
+    PaletteDef("amethyst", "Amethyst", Color(0xFF6B4F8C), Color(0xFFB8A0D6), Color(0xFF1F1528)),
+    PaletteDef("sapphire", "Sapphire", Color(0xFF3F5F8A), Color(0xFF9BB7DA), Color(0xFF101A28))
 )
 
 /** Falls back to the first palette, so a setting saved by an older version never breaks the app. */

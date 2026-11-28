@@ -54,6 +54,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -161,7 +162,7 @@ fun DashboardScreen(
         val ring = DashboardModel.tasks(st.tasks, now)
         val counting = if (dark) CountingDark else CountingLight
         AppCard(Modifier.clip(shape).clickable(onClickLabel = "Open tasks") { onOpenTasks() }.tourTarget("ring")) {
-            Column {
+            Column(Modifier.padding(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TaskRing(ring, counting, Modifier.size(112.dp))
                     Spacer(Modifier.width(16.dp))
@@ -211,9 +212,11 @@ fun DashboardScreen(
         }
 
         /* Groups: one bar each, and the wait you would get right now. Tap a group to open Apps. */
-        Gap(12)
-        AppCard {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Gap(24)
+        Rule()
+        Gap(8)
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (st.groups.isEmpty()) {
                     Text(
                         "No groups yet", fontSize = 14.sp, color = c.onSurfaceVariant,
@@ -248,8 +251,10 @@ fun DashboardScreen(
         }
 
         /* Streak: the number, your best, and the last seven days as dots. */
-        Gap(12)
-        AppCard {
+        Gap(24)
+        Rule()
+        Gap(8)
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column {
@@ -279,8 +284,10 @@ fun DashboardScreen(
         }
 
         /* Pauses: how many ended with you closing the app instead. */
-        Gap(12)
-        AppCard {
+        Gap(24)
+        Rule()
+        Gap(8)
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             Column {
                 Row {
                     Text(if (st.pauses == 0) "No pauses yet" else plural(st.pauses, "pause"), color = c.onSurface)
@@ -293,8 +300,10 @@ fun DashboardScreen(
         }
 
         if (!frozen) {
-            Gap(12)
-            AppCard {
+            Gap(24)
+            Rule()
+            Gap(8)
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Text("Freeze interruptions", fontWeight = FontWeight.SemiBold, color = c.onSurface)
@@ -735,24 +744,23 @@ private fun GroupDialog(group: Group?, st: AppState, startPage: Int = 0, onDismi
                             )
                         }
                         Gap(4)
+                        var rMode by remember { mutableIntStateOf(when (rules.reminder) { DEFAULT_REMINDER -> 0; "" -> 2; else -> 1 }) }
+                        var customText by remember { mutableStateOf(if (rules.reminder == DEFAULT_REMINDER || rules.reminder.isEmpty()) "" else rules.reminder) }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Pill("Default", rules.reminder == DEFAULT_REMINDER, mainPillColors()) {
-                                rules = rules.copy(reminder = DEFAULT_REMINDER)
-                            }
-                            Pill("Off", rules.reminder.isEmpty(), mainPillColors()) {
-                                rules = rules.copy(reminder = "")
-                            }
+                            Pill("Default", rMode == 0, mainPillColors()) { rMode = 0; rules = rules.copy(reminder = DEFAULT_REMINDER) }
+                            Pill("Custom", rMode == 1, mainPillColors()) { rMode = 1; rules = rules.copy(reminder = customText) }
+                            Pill("Off", rMode == 2, mainPillColors()) { rMode = 2; rules = rules.copy(reminder = "") }
                         }
                         Gap(4)
-                        if (rules.reminder != DEFAULT_REMINDER) {
+                        if (rMode == 1) {
                             OutlinedTextField(
-                                value = rules.reminder,
-                                onValueChange = { if (it.length <= MAX_REMINDER) rules = rules.copy(reminder = it) },
+                                value = customText,
+                                onValueChange = { if (it.length <= MAX_REMINDER) { customText = it; rules = rules.copy(reminder = it) } },
                                 modifier = Modifier.fillMaxWidth(),
                                 minLines = 2,
                                 maxLines = 3,
                                 placeholder = { Text("Is this how I want to spend my time?") },
-                                supportingText = { Text("${rules.reminder.length}/$MAX_REMINDER") }
+                                supportingText = { Text("${customText.length}/$MAX_REMINDER") }
                             )
                         }
                         Gap(12)
@@ -840,6 +848,7 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit, on
     var confirmClear by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
     var showLocked by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
     val dark = isDarkColors()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
@@ -893,6 +902,14 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit, on
                     )
                     Gap(4)
                     FontDropdown(s.font) { id -> Store.setSettings { it.copy(font = id) } }
+                    Gap(16)
+                    SubLabel("Reminder animation", "How the pause reminder appears.")
+                    Gap(4)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("circle" to "Circle", "rectangle" to "Rectangle", "pulse" to "Pulse").forEach { (id, label) ->
+                            Pill(label, s.reminderAnim == id, mainPillColors()) { Store.setSettings { it.copy(reminderAnim = id) } }
+                        }
+                    }
                 }
             }
         }
@@ -986,7 +1003,10 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit, on
         Gap(8)
         CollapsibleSection("Help") {
             AppCard {
-                OutlinedButton(onClick = onTour) { Text("Take the tour") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onTour) { Text("Take the tour") }
+                    OutlinedButton(onClick = { showAbout = true }) { Text("About app") }
+                }
             }
         }
 
@@ -1035,6 +1055,7 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit, on
     }
 
     if (showPrivacy) PrivacyDialog(onDismiss = { showPrivacy = false })
+    if (showAbout) AboutDialog(onDismiss = { showAbout = false })
 
     if (showLocked) {
         AlertDialog(

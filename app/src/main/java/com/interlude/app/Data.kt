@@ -85,7 +85,9 @@ data class Settings(
     val wakeMin: Int = Sleep.DEFAULT_WAKE,
     val sleepNights: Int = Schedule.EVERY_DAY,
     /** How long the sleep screen makes you wait before an app opens. */
-    val sleepWaitSec: Int = Sleep.DEFAULT_WAIT_SEC
+    val sleepWaitSec: Int = Sleep.DEFAULT_WAIT_SEC,
+    /** Reminder screen animation style: "circle", "rect" or "pulse". */
+    val reminderAnim: String = "circle"
 )
 
 data class DayRec(val label: String, val ok: Boolean)

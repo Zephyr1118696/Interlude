@@ -63,6 +63,7 @@ fun CalendarScreen(st: AppState) {
     var selected by remember { mutableStateOf(today) }
     val tc = mainTaskColors()
     val c = MaterialTheme.colorScheme
+    val dark = isDarkColors()
     val byDay = remember(st.tasks) { deadlinesByDay(st.tasks) }
     var editing by remember { mutableStateOf<Task?>(null) }
 
@@ -120,12 +121,21 @@ fun CalendarScreen(st: AppState) {
                                             color = if (date == selected) c.onPrimary else c.onSurface,
                                             fontWeight = if (date == today) FontWeight.Bold else FontWeight.Normal
                                         )
-                                        val count = byDay[date]?.size ?: 0
-                                        if (count > 0) {
-                                            Box(
-                                                Modifier.size(5.dp).clip(CircleShape)
-                                                    .background(if (date == selected) c.onPrimary else c.primary)
-                                            )
+                                        val dayTasks = byDay[date] ?: emptyList()
+                                        if (dayTasks.isNotEmpty()) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                dayTasks.take(4).forEach { t ->
+                                                    val color = when {
+                                                        t.done -> c.primary
+                                                        t.due != null && t.due < now -> c.error
+                                                        else -> if (dark) androidx.compose.ui.graphics.Color(0xFFD2B463) else androidx.compose.ui.graphics.Color(0xFFB7861E)
+                                                    }
+                                                    Box(Modifier.size(4.dp).clip(CircleShape).background(if (date == selected) c.onPrimary else color))
+                                                }
+                                                if (dayTasks.size > 4) {
+                                                    Text("+", fontSize = 8.sp, color = if (date == selected) c.onPrimary else c.onSurfaceVariant)
+                                                }
+                                            }
                                         } else {
                                             Spacer(Modifier.size(5.dp))
                                         }

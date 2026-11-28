@@ -121,3 +121,30 @@ fun PrivacyDialog(onDismiss: () -> Unit) {
         }
     }
 }
+
+@Composable
+fun AboutDialog(onDismiss: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(12.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = c.surface
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Text("About Interlude", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
+                Spacer(Modifier.height(8.dp))
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Version 1.0", fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                    Text("Interlude is an app blocker that slows you down instead of locking you out. When you open an app you chose to guard, a pause window appears with a countdown, your tasks and your time left for the day.", color = c.onSurfaceVariant, fontSize = 14.sp)
+                    Text("Get your tasks done and the wait gets shorter. Everything stays on your phone: no account, no ads, no analytics, no internet permission.", color = c.onSurfaceVariant, fontSize = 14.sp)
+                    Text("Features", fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                    Text("- Pause before guarded apps, grouped your way\n- Tasks shorten the wait; important tasks add time, optional ones don't\n- Daily limits per group, with time checks while in an app\n- Strict mode, streaks and Freeze\n- Deadlines and reminders with Mark done / Snooze\n- Calendar month view\n- Three home-screen widgets\n- Themes and fonts", color = c.onSurfaceVariant, fontSize = 14.sp)
+                    Text("Made to be minimal: flat colors, one accent, no distractions.", color = c.onSurfaceVariant, fontSize = 14.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Close") }
+            }
+        }
+    }
+}

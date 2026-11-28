@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -80,6 +81,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -474,15 +476,21 @@ fun mainTaskColors(): TaskColors {
 @Composable
 fun CheckCircle(done: Boolean, ring: Color, onClick: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.82f else 1f, androidx.compose.animation.core.tween(140), label = "pulse")
+    val bg = androidx.compose.animation.animateColorAsState(if (done) accent else Color.Transparent, androidx.compose.animation.core.tween(150), label = "checkbg")
     Box(
-        Modifier.size(30.dp)
+        Modifier.size(30.dp).scale(scale)
             .clip(CircleShape)
-            .background(if (done) accent else Color.Transparent)
+            .background(bg.value)
             .border(2.dp, if (done) accent else ring, CircleShape)
-            .clickable(onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        if (done) Icon(Icons.Filled.Check, contentDescription = "Done", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+        androidx.compose.animation.AnimatedVisibility(visible = done, enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(150)), exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100))) {
+            Icon(Icons.Filled.Check, contentDescription = "Done", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+        }
     }
 }
 
@@ -499,7 +507,7 @@ fun TaskRow(
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(shape)
-            .background(colors.row).border(1.dp, colors.border, shape),
+            .background(colors.row).border(1.dp, colors.border, shape).animateContentSize(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (task.cat == Cat.IMPORTANT) Box(Modifier.width(4.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
