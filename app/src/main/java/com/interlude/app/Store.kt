@@ -274,8 +274,10 @@ object Store {
     fun addGroup(
         name: String, apps: List<String>, baseSec: Int, perTaskSec: Int, checkinMin: Int, strict: Boolean,
         reminder: String = "", sleep: Sleep.Mode = Sleep.Mode.OFF
-    ) {
+    ): Long {
+        var id = 0L
         change { s ->
+            id = s.nextId
             s.copy(
                 groups = s.groups + Group(
                     id = s.nextId, name = name, apps = apps, limitMin = 60,
@@ -285,6 +287,7 @@ object Store {
                 nextId = s.nextId + 1
             )
         }
+        return id
     }
 
     fun updateGroup(

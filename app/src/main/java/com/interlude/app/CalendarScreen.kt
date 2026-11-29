@@ -2,6 +2,7 @@
 
 package com.interlude.app
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,13 +10,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,6 +56,31 @@ private fun Long.toLocalDate(): LocalDate = Instant.ofEpochMilli(this).atZone(Zo
 private fun deadlinesByDay(tasks: List<Task>): Map<LocalDate, List<Task>> =
     tasks.filter { it.cat == Cat.IMPORTANT && it.due != null }
         .groupBy { it.due!!.toLocalDate() }
+
+/** A day's deadlines as a ring, the same language as the dashboard: one segment per task. */
+@Composable
+private fun DayRing(tasks: List<Task>, now: Long, selected: Boolean, dark: Boolean, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    Canvas(modifier) {
+        val sw = 2.5.dp.toPx()
+        // Inset so the whole stroke stays inside the cell's circular clip.
+        val pad = 1.dp.toPx() + sw / 2
+        val topLeft = Offset(pad, pad)
+        val arc = Size(size.width - 2 * pad, size.height - 2 * pad)
+        val n = tasks.size
+        val gap = if (n == 1) 0f else 6f
+        val step = 360f / n
+        tasks.forEachIndexed { i, t ->
+            val color = when {
+                selected -> c.onPrimary
+                t.done -> c.primary
+                t.due != null && t.due < now -> c.error
+                else -> if (dark) Color(0xFFD2B463) else Color(0xFFB7861E)
+            }
+            drawArc(color, -90f + i * step + gap / 2f, step - gap, false, topLeft, arc, style = Stroke(sw))
+        }
+    }
+}
 
 @Composable
 fun CalendarScreen(st: AppState) {
@@ -115,31 +143,15 @@ fun CalendarScreen(st: AppState) {
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (date != null) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            "${date.dayOfMonth}", fontSize = 14.sp,
-                                            color = if (date == selected) c.onPrimary else c.onSurface,
-                                            fontWeight = if (date == today) FontWeight.Bold else FontWeight.Normal
-                                        )
-                                        val dayTasks = byDay[date] ?: emptyList()
-                                        if (dayTasks.isNotEmpty()) {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                dayTasks.take(4).forEach { t ->
-                                                    val color = when {
-                                                        t.done -> c.primary
-                                                        t.due != null && t.due < now -> c.error
-                                                        else -> if (dark) androidx.compose.ui.graphics.Color(0xFFD2B463) else androidx.compose.ui.graphics.Color(0xFFB7861E)
-                                                    }
-                                                    Box(Modifier.size(4.dp).clip(CircleShape).background(if (date == selected) c.onPrimary else color))
-                                                }
-                                                if (dayTasks.size > 4) {
-                                                    Text("+", fontSize = 8.sp, color = if (date == selected) c.onPrimary else c.onSurfaceVariant)
-                                                }
-                                            }
-                                        } else {
-                                            Spacer(Modifier.size(5.dp))
-                                        }
+                                    val dayTasks = byDay[date] ?: emptyList()
+                                    if (dayTasks.isNotEmpty()) {
+                                        DayRing(dayTasks, now, date == selected, dark, Modifier.fillMaxSize())
                                     }
+                                    Text(
+                                        "${date.dayOfMonth}", fontSize = 14.sp,
+                                        color = if (date == selected) c.onPrimary else c.onSurface,
+                                        fontWeight = if (date == today) FontWeight.Bold else FontWeight.Normal
+                                    )
                                 }
                             }
                             dayNum += 1

@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.animation.togetherWith
 
 class MainActivity : ComponentActivity() {
@@ -121,7 +122,7 @@ fun InterludeRoot(resumeTick: Int) {
                         NavigationBar(containerColor = c.surface) {
                             tabs.forEachIndexed { i, (label, icon) ->
                                 NavigationBarItem(
-                                    modifier = Modifier.tourTarget("tab$i"),
+                                    modifier = Modifier.tourTarget("tab$i").padding(horizontal = 4.dp),
                                     selected = tab == i,
                                     onClick = { tab = i },
                                     icon = { Icon(icon, contentDescription = label) },

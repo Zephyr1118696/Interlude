@@ -34,6 +34,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,8 +100,19 @@ fun PermissionsScreen(perms: PermState, onRefresh: () -> Unit, onDone: () -> Uni
     val c = MaterialTheme.colorScheme
     val st by Store.state.collectAsState()
     var showConsent by remember { mutableStateOf(false) }
+    var showPrivacy by remember { mutableStateOf(false) }
+    var privacyAgreed by rememberSaveable { mutableStateOf(false) }
     var askedNotif by remember { mutableStateOf(false) }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onRefresh() }
+
+    // Accessibility is only offered after the privacy policy has been read to the end and agreed.
+    fun openAccessibility() {
+        when {
+            st.consent -> ctx.open(Perms.accessibilityIntent())
+            privacyAgreed -> showConsent = true
+            else -> showPrivacy = true
+        }
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         ScreenTitle(
@@ -116,9 +128,7 @@ fun PermissionsScreen(perms: PermState, onRefresh: () -> Unit, onDone: () -> Uni
             why = "Lets Interlude see which app is open, so it can show the pause window and count your time. It does not read your screen or what you type. You read and agree first.",
             steps = "After you agree: open Installed apps (or Downloaded apps), tap Interlude, turn it on, and confirm.",
             actionLabel = if (st.consent) "Open Accessibility settings" else "Read and agree",
-            onAction = {
-                if (st.consent) ctx.open(Perms.accessibilityIntent()) else showConsent = true
-            }
+            onAction = { openAccessibility() }
         )
         Spacer(Modifier.height(12.dp))
 
@@ -194,7 +204,7 @@ fun PermissionsScreen(perms: PermState, onRefresh: () -> Unit, onDone: () -> Uni
         Spacer(Modifier.height(12.dp))
 
         RestrictedHelp(
-            onOpenAccessibility = { ctx.open(Perms.accessibilityIntent()) },
+            onOpenAccessibility = { openAccessibility() },
             onOpenApps = { ctx.open(Perms.allAppsIntent()) }
         )
 
@@ -210,6 +220,15 @@ fun PermissionsScreen(perms: PermState, onRefresh: () -> Unit, onDone: () -> Uni
             )
         }
         Spacer(Modifier.height(16.dp))
+    }
+
+    if (showPrivacy) {
+        PrivacyDialog(
+            onDismiss = { showPrivacy = false },
+            onAgree = { showPrivacy = false; privacyAgreed = true; showConsent = true },
+            buttonLabel = "Agree",
+            requireScroll = true
+        )
     }
 
     if (showConsent) {

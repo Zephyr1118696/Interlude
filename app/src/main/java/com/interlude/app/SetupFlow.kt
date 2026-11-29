@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
@@ -25,7 +26,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -36,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -60,25 +67,32 @@ import kotlinx.coroutines.withContext
 
 /**
  * The guided first-run setup, shown once to a new user: welcome, permissions, a first group (apps, then how firm, with a
- * reminder), and the look. Everything can be skipped: "Skip setup" leaves from any page, and the Dashboard keeps reminding
- * about missing permissions. There is no Back button on purpose: the group is created when "Next" is tapped on the rules page.
- * What to suggest and the presets come from [Onboarding] (tested). This file only draws.
+ * reminder), tasks, and the look. Everything can be skipped: "Skip setup" leaves from any page, and the Dashboard keeps
+ * reminding about missing permissions. The group is created when "Next" is tapped on the rules page; going back and
+ * tapping it again replaces the groups this setup made. What to suggest and the presets come from [Onboarding] (tested).
+ * This file only draws.
  */
-private const val PAGES = 5
+private const val PAGES = 6
 
 @Composable
 fun SetupFlow(perms: PermState, onRefresh: () -> Unit, onFinished: () -> Unit) {
     val c = MaterialTheme.colorScheme
     var page by rememberSaveable { mutableIntStateOf(0) }
     // The first group's choices live here so they survive moving between pages. Apps are kept as one text (a list isn't saveable).
-    var groupName by rememberSaveable { mutableStateOf("") }
-    var appsText by rememberSaveable { mutableStateOf("") }
+    var groupsEncoded by rememberSaveable { mutableStateOf("") }
     var presetId by rememberSaveable { mutableStateOf("") }
     var reminder by rememberSaveable { mutableStateOf("") }
-    val apps = if (appsText.isEmpty()) emptyList() else appsText.split("\n")
+    // Ids of the groups created by this setup, so going back and tapping Next again replaces them instead of adding duplicates.
+    var createdGroups by rememberSaveable { mutableStateOf("") }
+    val apps = groupsEncoded.split(";").flatMap { it.substringAfter("|", "").split(",") }.filter { it.isNotBlank() }
 
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (page > 0) {
+                IconButton(onClick = { page-- }) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = c.onSurfaceVariant)
+                }
+            }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 repeat(PAGES) { i ->
                     Box(
@@ -94,23 +108,29 @@ fun SetupFlow(perms: PermState, onRefresh: () -> Unit, onFinished: () -> Unit) {
                 0 -> WelcomePage(onNext = { page = 1 })
                 1 -> PermissionsScreen(perms, onRefresh = onRefresh, onDone = { page = 2 })
                 2 -> PickGroupPage(
-                    groupName = groupName, apps = apps,
-                    onChoose = { name, pkgs -> groupName = name; appsText = pkgs.joinToString("\n") },
-                    onRename = { groupName = it },
-                    onSkip = { page = 4 },
+                    apps = apps,
+                    selectedEncoded = groupsEncoded,
+                    onChoose = { enc -> groupsEncoded = enc },
+                    onSkip = { page = 5 },
                     onNext = { page = 3 }
                 )
                 3 -> FirmnessPage(
-                    groupName = groupName, presetId = presetId, reminder = reminder,
+                    groupsEncoded = groupsEncoded, presetId = presetId, reminder = reminder,
                     onPreset = { presetId = it },
                     onReminder = { reminder = it },
-                    onSkip = { page = 4 },
+                    onSkip = { page = 5 },
                     onNext = {
+                        createdGroups.split(",").mapNotNull { it.toLongOrNull() }.forEach { Store.deleteGroup(it) }
                         val p = Onboarding.presets.first { it.id == presetId }
-                        Store.addGroup(groupName.trim(), apps, p.baseSec, p.perTaskSec, p.checkinMin, p.strict, reminder)
+                        createdGroups = groupsEncoded.split(";").filter { it.isNotBlank() }.mapNotNull { entry ->
+                            val name = entry.substringBefore("|").trim().ifBlank { "My apps" }
+                            val pkgs = entry.substringAfter("|", "").split(",").filter { it.isNotBlank() }
+                            if (pkgs.isNotEmpty()) Store.addGroup(name, pkgs, p.baseSec, p.perTaskSec, p.checkinMin, p.strict, reminder).toString() else null
+                        }.joinToString(",")
                         page = 4
                     }
                 )
+                4 -> TasksSetupPage(onNext = { page = 5 }, onSkip = { page = 5 })
                 else -> LookPage(onFinish = onFinished)
             }
         }
@@ -147,10 +167,9 @@ private fun WelcomePage(onNext: () -> Unit) {
 
 @Composable
 private fun PickGroupPage(
-    groupName: String,
     apps: List<String>,
-    onChoose: (String, List<String>) -> Unit,
-    onRename: (String) -> Unit,
+    selectedEncoded: String,
+    onChoose: (String) -> Unit,
     onSkip: () -> Unit,
     onNext: () -> Unit
 ) {
@@ -165,6 +184,10 @@ private fun PickGroupPage(
         } ?: emptyList()
     }
     var picking by remember { mutableStateOf(false) }
+    var editingGroup by remember { mutableStateOf<String?>(null) }
+    var selectedSugs by rememberSaveable { mutableStateOf(selectedEncoded.split(";").map { it.substringBefore("|").trim() }.filter { it.isNotBlank() }.joinToString(",")) }
+    val selectedSet = remember(selectedSugs) { selectedSugs.split(",").filter { it.isNotBlank() }.toSet() }
+    val edited = remember { mutableStateMapOf<String, List<String>>() }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -175,19 +198,28 @@ private fun PickGroupPage(
                 Text("Looking at your apps\u2026", fontSize = 14.sp, color = c.onSurfaceVariant)
             }
             suggestions.forEach { s ->
-                val selected = groupName == s.name && apps == s.apps.map { it.pkg }
+                val selected = s.name in selectedSet
+                val pkgs = edited[s.name] ?: s.apps.map { it.pkg }
                 val shape = RoundedCornerShape(16.dp)
                 Column(
                     Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(shape)
                         .border(if (selected) 2.dp else 1.dp, if (selected) c.primary else c.outline, shape)
                         .background(c.surface)
-                        .clickable { onChoose(s.name, s.apps.map { it.pkg }) }
+                        .clickable {
+                            val next = if (selected) selectedSet - s.name else selectedSet + s.name
+                            selectedSugs = next.joinToString(",")
+                            val chosen = suggestions.filter { it.name in next }
+                            val enc = chosen.joinToString(";") { g -> g.name + "|" + (edited[g.name] ?: g.apps.map { it.pkg }).joinToString(",") }
+                            if (enc.isNotBlank()) onChoose(enc)
+                        }
                         .padding(14.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(s.name, fontWeight = FontWeight.SemiBold, color = c.onSurface)
                         Spacer(Modifier.weight(1f))
-                        Text(plural(s.apps.size, "app"), fontSize = 12.sp, color = c.onSurfaceVariant)
+                        Text(plural(pkgs.size, "app"), fontSize = 12.sp, color = c.onSurfaceVariant)
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(onClick = { picking = true; editingGroup = s.name }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("Change apps", fontSize = 12.sp) }
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -201,31 +233,29 @@ private fun PickGroupPage(
             }
             TextButton(onClick = { picking = true }) { Text(if (apps.isEmpty()) "Choose apps myself" else "Change apps") }
             if (apps.isNotEmpty()) {
-                Gap(8)
-                OutlinedTextField(
-                    value = groupName,
-                    onValueChange = { if (it.length <= 24) onRename(it) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Group name") }
-                )
                 Text(plural(apps.size, "app") + " selected", fontSize = 12.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
             }
             Gap(8)
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onSkip, modifier = Modifier.weight(1f)) { Text("Skip") }
-            Button(onClick = onNext, enabled = apps.isNotEmpty() && groupName.trim().isNotEmpty(), modifier = Modifier.weight(1f)) { Text("Next") }
+            Button(onClick = onNext, enabled = apps.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("Next") }
         }
     }
 
     if (picking) {
         SetupAppPicker(
             installed = installed ?: emptyList(),
-            initial = apps.toSet(),
+            initial = (editingGroup?.let { edited[it] } ?: apps).toSet(),
             onDone = { chosen ->
                 picking = false
-                if (chosen.isNotEmpty()) onChoose(groupName.ifBlank { "My apps" }, chosen)
+                val g = editingGroup
+                if (g != null) {
+                    if (chosen.isNotEmpty()) edited[g] = chosen
+                    editingGroup = null
+                } else if (chosen.isNotEmpty()) {
+                    onChoose("My apps|" + chosen.joinToString(","))
+                }
             },
             onCancel = { picking = false }
         )
@@ -282,7 +312,7 @@ private fun SetupAppPicker(installed: List<InstalledApp>, initial: Set<String>, 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FirmnessPage(
-    groupName: String,
+    groupsEncoded: String,
     presetId: String,
     reminder: String,
     onPreset: (String) -> Unit,
@@ -293,7 +323,7 @@ private fun FirmnessPage(
     val c = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Text("How firm for ${groupName.trim()}?", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = c.onBackground)
+            Text("How firm do you want with your apps?", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = c.onBackground)
             Text("You can fine-tune this later on the group's Rules page.", fontSize = 14.sp, color = c.onSurfaceVariant)
             Gap(16)
             Onboarding.presets.forEach { p ->
@@ -313,7 +343,7 @@ private fun FirmnessPage(
             Gap(8)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Reminder", fontWeight = FontWeight.SemiBold, color = c.onSurface)
-                InfoButton("A line you write yourself, a default one that says how long the app has been used without closing, or none. It shows for about 2 seconds before the wait at every time check. Tap it to skip.")
+                InfoButton("A line you write yourself, a default one that says how long the app has been used without closing, or none. It shows for about 3 seconds before the wait at every time check. Tap it to skip.")
             }
             Gap(4)
             var rMode by rememberSaveable { mutableIntStateOf(when (reminder) { DEFAULT_REMINDER -> 0; "" -> 2; else -> 1 }) }
@@ -396,5 +426,45 @@ private fun LookPage(onFinish: () -> Unit) {
             Gap(8)
         }
         Button(onClick = onFinish, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) { Text("Finish") }
+    }
+}
+
+@Composable
+private fun TasksSetupPage(onNext: () -> Unit, onSkip: () -> Unit) {
+    val ctx = LocalContext.current
+    val c = MaterialTheme.colorScheme
+    val st by Store.state.collectAsState()
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Text("Add a couple of tasks", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = c.onBackground)
+            Text("Routines repeat; important tasks add time to the wait.", fontSize = 14.sp, color = c.onSurfaceVariant)
+            Gap(16)
+            AppCard {
+                AddTaskForm(listOf(Cat.ROUTINE, Cat.IMPORTANT, Cat.OPTIONAL), mainFormColors()) { name, cat, plan ->
+                    Store.addTask(ctx, name, cat, plan.due, plan.remindMin, plan.startBy, plan.routineAt, plan.repeatMask)
+                }
+            }
+            if (st.tasks.isNotEmpty()) {
+                Gap(12)
+                AppCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        st.tasks.forEach { t ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(8.dp).clip(CircleShape).background(if (t.cat == Cat.IMPORTANT) c.primary else c.onSurfaceVariant))
+                                Spacer(Modifier.width(8.dp))
+                                Text(t.cat.label + ": " + t.name, fontSize = 14.sp, color = c.onSurface, modifier = Modifier.weight(1f))
+                                IconButton(onClick = { Store.removeTask(ctx, t.id) }) {
+                                    Icon(Icons.Filled.Close, contentDescription = "Remove " + t.name, tint = c.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onSkip, modifier = Modifier.weight(1f)) { Text("Skip") }
+            Button(onClick = onNext, modifier = Modifier.weight(1f)) { Text("Next") }
+        }
     }
 }

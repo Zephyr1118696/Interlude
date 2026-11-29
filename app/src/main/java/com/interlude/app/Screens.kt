@@ -164,7 +164,7 @@ fun DashboardScreen(
         AppCard(Modifier.clip(shape).clickable(onClickLabel = "Open tasks") { onOpenTasks() }.tourTarget("ring")) {
             Column(Modifier.padding(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TaskRing(ring, counting, Modifier.size(112.dp))
+                    TaskRing(ring, counting, Modifier.size(128.dp))
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         when {

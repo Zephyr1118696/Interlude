@@ -96,8 +96,9 @@ fun AccessibilityConsentDialog(onAgree: () -> Unit, onDecline: () -> Unit) {
 }
 
 @Composable
-fun PrivacyDialog(onDismiss: () -> Unit) {
+fun PrivacyDialog(onDismiss: () -> Unit, onAgree: () -> Unit = onDismiss, buttonLabel: String = "Close", requireScroll: Boolean = false) {
     val c = MaterialTheme.colorScheme
+    val scroll = rememberScrollState()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(12.dp),
@@ -107,7 +108,7 @@ fun PrivacyDialog(onDismiss: () -> Unit) {
             Column(Modifier.padding(20.dp)) {
                 Text("Privacy policy", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
                 Spacer(Modifier.height(8.dp))
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     PrivacySections.forEach { (head, body) ->
                         Column {
                             Text(head, fontWeight = FontWeight.SemiBold, color = c.onSurface)
@@ -116,7 +117,8 @@ fun PrivacyDialog(onDismiss: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Close") }
+                val canAgree = !requireScroll || scroll.value >= scroll.maxValue
+                Button(onClick = onAgree, enabled = canAgree, modifier = Modifier.fillMaxWidth()) { Text(buttonLabel) }
             }
         }
     }

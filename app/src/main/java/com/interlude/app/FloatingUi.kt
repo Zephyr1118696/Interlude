@@ -550,24 +550,18 @@ private fun FloatingCard(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (waiting) {
-                    if (ready) {
-                        Button(onClick = { onContinue(over) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (mode == MODE_CHECKIN) "Keep using $appName" else "Open $appName")
-                        }
-                        OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-                            Text("Close $appName")
-                        }
-                    } else {
-                        Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-                            Text("Close $appName")
-                        }
-                        OutlinedButton(
-                            onClick = { onContinue(over) },
-                            enabled = false,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Open $appName in ${fmtSec(rem)}")
-                        }
+                    Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
+                        Text("Close $appName")
+                    }
+                    OutlinedButton(
+                        onClick = { onContinue(over) },
+                        enabled = ready,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (ready) (if (mode == MODE_CHECKIN) "Keep using $appName" else "Open $appName")
+                            else "Open $appName in ${fmtSec(rem)}"
+                        )
                     }
                 } else {
                     Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("OK") }
