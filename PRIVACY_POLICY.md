@@ -1,9 +1,9 @@
 # Interlude privacy policy
 
-_Last updated: [DATE]_
+_Last updated: 29 November 2026_
 
 **Summary.** Interlude is a screen-time tool. Everything it stores stays on your phone. It has no
-accounts, no ads and no analytics, and it does not ask for internet access, so it cannot send your data anywhere.
+accounts, no ads and no analytics, and it does not send your data anywhere. The Play Store version uses Google Play Billing for optional tips, which needs network access; Interlude sends no personal data through it.
 
 ## What Interlude stores on your phone
 Your tasks and their deadlines, the app groups you create (which apps are in them and their daily

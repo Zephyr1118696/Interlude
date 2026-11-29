@@ -11,17 +11,17 @@ in the same spirit and check Google's help text.
       least the Internal testing track.
 - [ ] **Add license testers.** Play Console > Setup > License testing, add your own Google account and any
       testers' accounts, so test purchases don't charge real money.
-- [ ] Confirm `SHOW_DONATE_LINK = false` in `Support.kt` before building for Play. It's `true` by default
-      for the direct-APK build.
+- [ ] Build the Play version with `./gradlew bundleRelease -PplayBuild=true`. That turns on in-app tips and turns off
+      the donation link. A normal build (no flag) is the direct-APK version.
 - [ ] I could not download or compile-check `Billing.kt` in this environment, since Google's Maven repository
       was not reachable. Build it in Android Studio first and send me any red errors.
 - [ ] New home-screen widgets (Tasks, Routines, Deadlines) don't need extra Play Store setup, but you can mention them
       in the store description ("includes home-screen widgets").
 
 ## 0. Before you start (version 1.2 additions)
-- [ ] In `Support.kt` set `SHOW_DONATE_LINK = false` for the Play build. Google has rules about outside payment
-      links, so the Play version gets in-app tips through Google Play Billing in a later version instead.
-      The direct-APK version keeps it `true` with your `DONATE_URL` filled in.
+- [ ] Build for Play with `-PplayBuild=true` (see above). Google has rules about outside payment
+      links, so the Play version gets in-app tips through Google Play Billing instead.
+      The direct-APK version keeps the donation link; fill in `DONATE_URL` in `Support.kt`.
 - [ ] **Foreground service declaration.** Version 1.2 asks for a quiet "guarding" notification and, where the phone
       allows, runs as a foreground service (type: special use). In Play Console open **Policy > App content >
       Foreground service permissions** and describe it: "Keeps the app-guard running so it can notice when the user
@@ -33,8 +33,9 @@ in the same spirit and check Google's help text.
 - [ ] Replace `CONTACT_EMAIL` in `Legal.kt` with your real email.
 - [ ] Put your email and date into `PRIVACY_POLICY.md`, then host it (see section 5).
 - [ ] Raise the target Android version to 36 (see README, "Target API 36"). Google Play refuses new apps below that.
-- [ ] In Android Studio open **Merged Manifest** (AndroidManifest.xml > bottom tab) and confirm there is no
-      `INTERNET` permission. The policy and disclosure say the app has none.
+- [ ] In Android Studio open **Merged Manifest** (AndroidManifest.xml > bottom tab). The Play Billing library adds
+      `INTERNET` and `ACCESS_NETWORK_STATE`; that is expected, and the policy and disclosure now say so.
+      Declare it in Play Console's Data safety form (no data collected or shared by Interlude).
 
 ## 1. Accounts and testing rules
 1. Sign up at play.google.com/console ($25 once, identity check with a government ID).

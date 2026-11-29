@@ -264,7 +264,8 @@ fun stateToJson(s: AppState): JSONObject = JSONObject().apply {
     put("tourDone", s.tourDone)
 }
 
-fun stateFromJson(o: JSONObject): AppState {
+/** [onDropped] is told how many single tasks or groups could not be read and were left out. */
+fun stateFromJson(o: JSONObject, onDropped: (Int) -> Unit = {}): AppState {
     val ta = o.optJSONArray("tasks") ?: JSONArray()
     val ga = o.optJSONArray("groups") ?: JSONArray()
     val so = o.optJSONObject("settings") ?: JSONObject()
@@ -287,9 +288,17 @@ fun stateFromJson(o: JSONObject): AppState {
         sleepNights = so.optInt("sleepNights", d.sleepNights),
         sleepWaitSec = so.optInt("sleepWaitSec", d.sleepWaitSec)
     )
+    var dropped = 0
+    val tasks = (0 until ta.length()).mapNotNull {
+        runCatching { taskFromJson(ta.getJSONObject(it)) }.getOrNull().also { t -> if (t == null) dropped++ }
+    }
+    val groups = (0 until ga.length()).mapNotNull {
+        runCatching { groupFromJson(ga.getJSONObject(it), settings) }.getOrNull().also { g -> if (g == null) dropped++ }
+    }
+    if (dropped > 0) onDropped(dropped)
     return AppState(
-        tasks = (0 until ta.length()).mapNotNull { runCatching { taskFromJson(ta.getJSONObject(it)) }.getOrNull() },
-        groups = (0 until ga.length()).mapNotNull { runCatching { groupFromJson(ga.getJSONObject(it), settings) }.getOrNull() },
+        tasks = tasks,
+        groups = groups,
         settings = settings,
         streak = Streak(
             current = sk.optInt("current", 0),

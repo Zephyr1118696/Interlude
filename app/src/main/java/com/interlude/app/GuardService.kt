@@ -40,6 +40,12 @@ class GuardService : AccessibilityService() {
         const val EXTRA_GROUP = "group"
         const val EXTRA_MULT = "mult"
         const val EXTRA_SINCE = "since"
+
+        /** Where the running session is kept, so a killed service can pick it up again. */
+        private const val SESSION_PREFS = "interlude_session"
+
+        /** A saved session older than this is not trusted: the user has probably left the app. */
+        private const val RESUME_WINDOW_MS = 60_000L
     }
 
     private class Session(
@@ -104,15 +110,62 @@ class GuardService : AccessibilityService() {
             Guardian.clearAlert(this)
             applyKeepAlive()
             Guardian.scheduleWatchdog(this)
+            resumeSavedSession()
         } catch (e: Exception) {
             Log.e(TAG, "setup failed", e)
         }
+    }
+
+    /** Keeps the running session on disk (or clears it when there is none, or it is waiting on the floating window). */
+    private fun saveSession() {
+        val s = session
+        val e = getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE).edit()
+        if (s == null || s.paused) {
+            e.clear()
+        } else {
+            e.putString("pkg", s.pkg).putLong("group", s.groupId).putBoolean("free", s.free)
+                .putInt("mult", s.mult).putBoolean("enforce", s.enforce).putInt("since", s.sinceCheck)
+                .putLong("at", System.currentTimeMillis())
+        }
+        e.apply()
+    }
+
+    /**
+     * After Android restarts the service while a guarded app was open, carry on counting that session.
+     * No screen content is read: the app is only trusted for a short time, and the next window change ends it as usual.
+     */
+    private fun resumeSavedSession() {
+        val p = getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE)
+        val pkg = p.getString("pkg", null) ?: return
+        val at = p.getLong("at", 0L)
+        val groupId = p.getLong("group", 0L)
+        val free = p.getBoolean("free", false)
+        val mult = p.getInt("mult", 1)
+        val enforce = p.getBoolean("enforce", false)
+        val since = p.getInt("since", 0)
+        p.edit().clear().apply()
+        if (session != null || !Store.state.value.consent) return
+        if (System.currentTimeMillis() - at > RESUME_WINDOW_MS) return
+        if (Store.groupById(groupId) == null) return
+        val s = Session(pkg, groupId, free, mult, enforce)
+        s.sinceCheck = since
+        lastPkg = pkg
+        session = s
+        ticks = 0
+        handler.postDelayed(ticker, 1000)
     }
 
     override fun onInterrupt() {}
 
     override fun onDestroy() {
         handler.removeCallbacks(ticker)
+        try {
+            // Don't lose the last few seconds of use, and remember the session for the restart.
+            Store.flush()
+            saveSession()
+        } catch (e: Exception) {
+            Log.e(TAG, "stop save failed", e)
+        }
         if (instance === this) instance = null
         try {
             Guardian.check(applicationContext)
@@ -330,6 +383,7 @@ class GuardService : AccessibilityService() {
         s.sinceCheck = resumeSec
         session = s
         ticks = 0
+        saveSession()
         handler.postDelayed(ticker, 1000)
     }
 
@@ -344,6 +398,7 @@ class GuardService : AccessibilityService() {
             if (s.paused) clk.unlocked = false
         }
         session = null
+        saveSession()
         Store.flush()
     }
 
@@ -381,7 +436,7 @@ class GuardService : AccessibilityService() {
         Store.addUsage(g.id, if (sleepApplies(g, s.pkg, Sleep.Mode.DOUBLE)) 2L else 1L)
         s.sinceCheck += 1
         ticks += 1
-        if (ticks % 10 == 0) Store.flush()
+        if (ticks % 10 == 0) { Store.flush(); saveSession() }
 
         val now = Store.groupById(s.groupId) ?: return
         val limit = now.limitSec

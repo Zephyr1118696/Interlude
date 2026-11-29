@@ -125,7 +125,11 @@ object Reminders {
     fun fireStart(ctx: Context, id: Long) {
         val t = Store.taskById(id) ?: return
         if (t.done || t.startNotified) return
-        if (!Perms.notificationsGranted(ctx)) return
+        if (!Perms.notificationsGranted(ctx)) {
+            // Dropped on purpose: mark it handled so it is not retried on every start or reboot.
+            Store.markStartNotified(id)
+            return
+        }
         Store.markStartNotified(id)
         showStart(ctx, t)
     }
@@ -133,7 +137,11 @@ object Reminders {
     fun fire(ctx: Context, id: Long) {
         val t = Store.taskById(id) ?: return
         if (t.done) return
-        if (!Perms.notificationsGranted(ctx)) return
+        if (!Perms.notificationsGranted(ctx)) {
+            // Dropped on purpose: mark it handled so it is not retried on every start or reboot.
+            Store.markReminded(id)
+            return
+        }
         Store.markReminded(id)
         show(ctx, t)
     }

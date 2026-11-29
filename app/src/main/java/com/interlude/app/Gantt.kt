@@ -1,5 +1,9 @@
 package com.interlude.app
 
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+
 /**
  * The rules behind the Deadlines Gantt chart, kept free of drawing code so they can be unit-tested.
  * [GanttRenderer] turns these decisions into pixels.
@@ -51,7 +55,14 @@ object Gantt {
     fun lastMoment(shown: List<Task>, fallback: Long): Long =
         shown.maxOfOrNull { it.due ?: it.startBy ?: fallback } ?: fallback
 
-    /** How many days the chart spans, counting from midnight today ([dayStart]). */
-    fun days(lastMs: Long, dayStart: Long): Int =
-        (((lastMs - dayStart) / DAY_MS).toInt() + 1).coerceIn(MIN_DAYS, MAX_DAYS)
+    /**
+     * How many days the chart spans, counting from midnight today ([dayStart]).
+     * Counted in calendar days, not 24-hour blocks, so a daylight-saving day of 23 or 25 hours is still one day.
+     */
+    fun days(lastMs: Long, dayStart: Long, zone: ZoneId = ZoneId.systemDefault()): Int {
+        val first = Instant.ofEpochMilli(dayStart).atZone(zone).toLocalDate()
+        val last = Instant.ofEpochMilli(lastMs).atZone(zone).toLocalDate()
+        val span = ChronoUnit.DAYS.between(first, last).coerceIn(0L, MAX_DAYS.toLong())
+        return (span.toInt() + 1).coerceIn(MIN_DAYS, MAX_DAYS)
+    }
 }

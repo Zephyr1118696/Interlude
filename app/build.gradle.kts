@@ -11,8 +11,11 @@ android {
         applicationId = "com.interlude.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.5"
+        versionCode = 1
+        versionName = "1.0"
+        // Build for Google Play (in-app tips instead of a donation link): ./gradlew bundleRelease -PplayBuild=true
+        val playBuild = (project.findProperty("playBuild") ?: "false").toString().toBoolean()
+        buildConfigField("boolean", "PLAY_BUILD", playBuild.toString())
     }
 
     buildTypes {
@@ -30,6 +33,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.14"
@@ -60,4 +64,6 @@ dependencies {
     implementation("com.android.billingclient:billing-ktx:7.1.1")
 
     testImplementation("junit:junit:4.13.2")
+    // The Android JSON classes are stubs in plain unit tests, so use the real ones for save-loading tests.
+    testImplementation("org.json:json:20240303")
 }

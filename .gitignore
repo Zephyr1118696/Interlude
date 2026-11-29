@@ -8,3 +8,5 @@
 /captures/
 .externalNativeBuild/
 .cxx/
+# Generated analysis output, not app source
+/graphify-out/

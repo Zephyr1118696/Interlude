@@ -115,19 +115,17 @@ object Billing {
     private fun handlePurchase(purchase: Purchase) {
         val c = client ?: return
         if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) return
+        // Grant and save the perks first. If the app dies after Play consumes the tip, the user keeps what they paid for.
+        Store.setSupporter(true)
         if (!purchase.isAcknowledged) {
             c.acknowledgePurchase(
                 AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchase.purchaseToken).build()
             ) { }
         }
-        // Consume it so the same tip can be bought again later, and unlock the supporter perks.
+        // Consume it so the same tip can be bought again later. A failed consume is retried by restorePending().
         c.consumeAsync(
             ConsumeParams.newBuilder().setPurchaseToken(purchase.purchaseToken).build()
-        ) { result, _ ->
-            if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                Store.setSupporter(true)
-            }
-        }
+        ) { _, _ -> }
     }
 
     fun end() {

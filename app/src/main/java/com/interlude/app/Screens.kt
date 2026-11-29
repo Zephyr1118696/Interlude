@@ -254,6 +254,7 @@ fun DashboardScreen(
         Gap(24)
         Rule()
         Gap(8)
+        val streakNow = DashboardModel.streakView(st, Routine.today())
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -261,13 +262,13 @@ fun DashboardScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 painterResource(R.drawable.ic_flame), contentDescription = null,
-                                tint = if (st.streak.current > 0) c.primary else c.onSurfaceVariant,
+                                tint = if (streakNow.current > 0) c.primary else c.onSurfaceVariant,
                                 modifier = Modifier.size(24.dp)
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("${st.streak.current}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
+                            Text("${streakNow.current}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
                         }
-                        Text("Best ${st.streak.best}", fontSize = 12.sp, color = c.onSurfaceVariant)
+                        Text("Best ${streakNow.best}", fontSize = 12.sp, color = c.onSurfaceVariant)
                     }
                     Spacer(Modifier.weight(1f))
                     val todayLabel = java.time.LocalDate.now().dayOfWeek
@@ -1013,7 +1014,7 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit, on
         Gap(8)
         CollapsibleSection(
             "Privacy",
-            info = "Everything stays on your phone. Interlude has no internet permission." +
+            info = "Everything stays on your phone. Interlude has no accounts or analytics and sends none of your data anywhere." +
                 (if (st.consent) " Withdrawing consent stops Interlude from seeing which app is open, until you agree again." else "")
         ) {
             AppCard {

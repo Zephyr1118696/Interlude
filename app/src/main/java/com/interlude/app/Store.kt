@@ -8,8 +8,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.json.JSONObject
 import java.time.LocalDate
-import java.time.format.TextStyle
-import java.util.Locale
 
 /**
  * Single source of truth for everything the app remembers.
@@ -18,7 +16,10 @@ import java.util.Locale
 object Store {
     private const val PREFS = "interlude_state"
     private const val KEY = "state_v1"
+    /** The last save that loaded cleanly. Used to recover when the main save cannot be read. */
     private const val KEY_BACKUP = "state_v1_backup"
+    /** The original text of a save that was unreadable or had records dropped. Kept so nothing is lost for good. */
+    private const val KEY_DAMAGED = "state_v1_damaged"
 
     private var prefs: SharedPreferences? = null
     private val _state = MutableStateFlow(AppState())
@@ -31,10 +32,26 @@ object Store {
         val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs = p
         val raw = p.getString(KEY, null)
-        val loaded = if (raw != null) runCatching { stateFromJson(JSONObject(raw)) }.getOrNull() else null
-        // Keep the unreadable save before starting blank, so a bad field can never destroy the only copy.
-        if (raw != null && loaded == null) p.edit().putString(KEY_BACKUP, raw).apply()
-        _state.value = loaded ?: AppState(dayKey = LocalDate.now().toString())
+        var dropped = 0
+        val loaded = if (raw != null) {
+            runCatching { stateFromJson(JSONObject(raw)) { dropped += it } }.getOrNull()
+        } else null
+        val edit = p.edit()
+        // Keep the original text of a damaged save (unreadable, or with single records dropped).
+        if (raw != null && (loaded == null || dropped > 0)) edit.putString(KEY_DAMAGED, raw)
+        val start: AppState
+        if (loaded == null) {
+            // The main save is missing or unreadable: go back to the last save that loaded cleanly.
+            val backup = p.getString(KEY_BACKUP, null)
+            start = backup?.let { runCatching { stateFromJson(JSONObject(it)) }.getOrNull() }
+                ?: AppState(dayKey = LocalDate.now().toString())
+        } else {
+            start = loaded
+            // Only a clean load becomes the new "last good" copy.
+            if (raw != null && dropped == 0) edit.putString(KEY_BACKUP, raw)
+        }
+        edit.apply()
+        _state.value = start
         ensureDay()
         startRoutineTracking()
     }
@@ -101,36 +118,15 @@ object Store {
         val today = LocalDate.now()
         val s = _state.value
         if (s.dayKey == today.toString()) return
-        var d = runCatching { LocalDate.parse(s.dayKey) }.getOrNull()
-        if (d == null || d.isAfter(today)) {
+        val from = runCatching { LocalDate.parse(s.dayKey) }.getOrNull()
+        if (from == null || from.isAfter(today)) {
             change { it.copy(dayKey = today.toString()) }
             return
         }
-        var streak = s.streak
-        var tasks = s.tasks
-        var groups = s.groups
-        val hist = streak.history.toMutableList()
-        var guard = 0
-        while (d!!.isBefore(today) && guard++ < Routine.KEEP.toInt()) {
-            val ok = !streak.brokenToday
-            hist.add(DayRec(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()), ok))
-            var current = streak.current
-            var best = streak.best
-            if (ok) {
-                current += 1
-                best = maxOf(best, current)
-            }
-            streak = streak.copy(current = current, best = best, brokenToday = false, reason = "")
-            groups = groups.map { it.copy(usedSec = 0L, overOpens = 0) }
-            tasks = tasks
-                // Repeating routines start fresh each day. One that doesn't repeat stays in the list, marked done.
-                .map { if (it.cat == Cat.ROUTINE && it.repeatMask != Schedule.ONCE) it.copy(done = false, doneDay = null) else it }
-            d = d.plusDays(1)
-        }
-        streak = streak.copy(history = hist.takeLast(7))
+        val r = DayRoll.roll(s, from, today)
         change {
             it.copy(
-                streak = streak, tasks = tasks, groups = groups,
+                streak = r.streak, tasks = r.tasks, groups = r.groups,
                 pauses = 0, closed = 0, dayKey = today.toString()
             )
         }
@@ -361,7 +357,9 @@ object Store {
     }
 
     fun setSupporter(v: Boolean) {
-        change { it.copy(supporter = v) }
+        change(persist = false) { it.copy(supporter = v) }
+        // commit() (not apply()) so the write is on disk before Billing consumes the tip.
+        prefs?.edit()?.putString(KEY, stateToJson(_state.value).toString())?.commit()
     }
 
     fun setSettings(f: (Settings) -> Settings) {
@@ -374,6 +372,8 @@ object Store {
     fun clearAll(ctx: Context) {
         _state.value.tasks.forEach { Reminders.cancel(ctx, it.id); Reminders.dismiss(ctx, it.id) }
         _state.value = AppState(dayKey = LocalDate.now().toString())
+        // Clearing means clearing: the recovery copies must not bring the old data back.
+        prefs?.edit()?.remove(KEY_BACKUP)?.remove(KEY_DAMAGED)?.apply()
         flush()
         pokeWidgets()
     }

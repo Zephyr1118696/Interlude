@@ -11,7 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 
 /**
  * The fonts you can pick in Settings > Font. All of them are bundled in res/font, because Interlude
- * has no internet permission and cannot download anything. All are free under the SIL Open Font License;
+ * never downloads anything. All are free under the SIL Open Font License;
  * the license texts are in the FONT_LICENSES folder and INTER_LICENSE.txt. Keep them in the project.
  *
  * To add a font: put the .ttf in res/font (lowercase letters, digits and underscores only), then add one

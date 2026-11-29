@@ -6,7 +6,7 @@ Interlude is an app blocker that slows you down instead of locking you out. When
 chosen to guard, a floating card appears with a countdown, your tasks and your time left for the day.
 Get your tasks done and the wait gets shorter.
 
-Everything stays on your phone. Interlude has no account, no ads, no analytics and no internet permission.
+Everything stays on your phone. Interlude has no account, no ads and no analytics, and your data never leaves the phone. The only network use is Google Play Billing, in the Play Store build, for optional tips.
 
 ## Features
 
@@ -98,7 +98,7 @@ Handwriting fonts look a little smaller than Inter at the same size.
 ## Privacy
 
 - Your tasks, groups, usage, streak and settings are stored only on your phone.
-- Interlude has no internet permission, so it cannot send your data anywhere.
+- Interlude has no accounts, no ads and no analytics, and it sends none of your data anywhere. The Play Store build includes Google Play Billing for optional tips, which is why Android lists network access for it.
 - Accessibility is used only to see which app is in front. It does not read the screen, what you type, or
   your messages and passwords.
 - The full policy is inside the app (Settings > Privacy) and in `PRIVACY_POLICY.md`.
@@ -117,7 +117,7 @@ Handwriting fonts look a little smaller than Inter at the same size.
 
 1. Install Android Studio: https://developer.android.com/studio
 2. Choose **File > Open** and pick the `Interlude` folder. Let Gradle sync finish. It may ask you to install
-   Android SDK 34.
+   Android SDK 36.
 3. Turn on USB debugging on your phone and press **Run**. Or use **Build > Build APK(s)** and copy
    `app/build/outputs/apk/debug/app-debug.apk` to your phone.
 

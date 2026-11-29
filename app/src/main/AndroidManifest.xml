@@ -134,6 +134,7 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.interlude.app.widget.CAL_REFRESH" />
+                <action android:name="com.interlude.app.widget.CAL_MIDNIGHT" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

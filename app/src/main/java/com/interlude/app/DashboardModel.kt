@@ -60,6 +60,18 @@ object DashboardModel {
     fun closedShare(pauses: Int, closed: Int): Float =
         if (pauses <= 0) 0f else (closed.toFloat() / pauses.toFloat()).coerceIn(0f, 1f)
 
+    class StreakView(val current: Int, val best: Int)
+
+    /**
+     * The streak number the Dashboard shows. Same rule as the Routines widget: days in a row with every routine done.
+     * With no routines to count, it falls back to the days-without-breaking counter.
+     */
+    fun streakView(st: AppState, today: Long): StreakView {
+        if (st.tasks.none { Routine.tracked(it) }) return StreakView(st.streak.current, st.streak.best)
+        val now = Routine.streak(st.tasks, today, st.routineSince)
+        return StreakView(now, maxOf(st.routineBest, now))
+    }
+
     enum class Day { OK, MISSED, UNKNOWN, TODAY_ON_TRACK, TODAY_BROKEN }
 
     class DaySlot(val label: String, val state: Day)

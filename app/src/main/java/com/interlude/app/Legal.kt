@@ -44,12 +44,12 @@ val DisclosureParagraphs: List<Pair<String, String>> = listOf(
     "What it uses" to "Interlude uses Android's Accessibility service for one thing: to notice when you open an app you chose to guard.",
     "What it can see" to "Only the name of the app that is on screen. It does not read what is on your screen, what you type, your messages or your passwords.",
     "How it is used" to "To show the pause window and to count how long you spend in the apps in your groups.",
-    "Where it goes" to "Nowhere. It stays on your phone. Interlude has no internet permission and shares nothing.",
+    "Where it goes" to "Nowhere. It stays on your phone. Interlude has no accounts or analytics and shares nothing. The only network use is Google Play for optional tips.",
     "Your choice" to "You can turn it off any time in Android's Accessibility settings, or tap Withdraw consent in Interlude's Settings."
 )
 
 val PrivacySections: List<Pair<String, String>> = listOf(
-    "Summary" to "Interlude is a screen-time tool. Everything it stores stays on your phone. It has no accounts, no ads, no analytics, and it does not ask for internet access, so it cannot send your data anywhere.",
+    "Summary" to "Interlude is a screen-time tool. Everything it stores stays on your phone. It has no accounts, no ads and no analytics, and it does not send your data anywhere. The Play Store version uses Google Play Billing for optional tips, which needs network access; Interlude sends no personal data through it.",
     "What Interlude stores on your phone" to "Your tasks and their deadlines, the app groups you create (which apps are in them and their daily limits), how much time you spent in each group today, your streak, and your settings. This data is used only to run the app.",
     "Accessibility service" to "Interlude uses Android's Accessibility service only to detect which app is in front of your screen, so it can show its pause window and count your time in the apps you chose to guard. It does not read the content of your screen, what you type, your messages or your passwords. You must agree to this inside the app before it starts, and you can withdraw at any time in Settings or in Android's Accessibility settings.",
     "Other permissions" to "Display over other apps: shows the pause window on top of a guarded app. Notifications and alarms: deadline reminders, and a quiet status notification while the guard runs, which you can turn off in Settings. Battery optimization: keeps the app running in the background. Start-up: re-schedules reminders after a restart. Interlude lists the apps you can launch so you can choose which to guard. That list is not stored or sent anywhere.",
@@ -137,9 +137,9 @@ fun AboutDialog(onDismiss: () -> Unit) {
                 Text("About Interlude", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
                 Spacer(Modifier.height(8.dp))
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Version 1.0", fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                    Text("Version ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.SemiBold, color = c.onSurface)
                     Text("Interlude is an app blocker that slows you down instead of locking you out. When you open an app you chose to guard, a pause window appears with a countdown, your tasks and your time left for the day.", color = c.onSurfaceVariant, fontSize = 14.sp)
-                    Text("Get your tasks done and the wait gets shorter. Everything stays on your phone: no account, no ads, no analytics, no internet permission.", color = c.onSurfaceVariant, fontSize = 14.sp)
+                    Text("Get your tasks done and the wait gets shorter. Everything stays on your phone: no account, no ads, no analytics.", color = c.onSurfaceVariant, fontSize = 14.sp)
                     Text("Features", fontWeight = FontWeight.SemiBold, color = c.onSurface)
                     Text("- Pause before guarded apps, grouped your way\n- Tasks shorten the wait; important tasks add time, optional ones don't\n- Daily limits per group, with time checks while in an app\n- Strict mode, streaks and Freeze\n- Deadlines and reminders with Mark done / Snooze\n- Calendar month view\n- Three home-screen widgets\n- Themes and fonts", color = c.onSurfaceVariant, fontSize = 14.sp)
                     Text("Made to be minimal: flat colors, one accent, no distractions.", color = c.onSurfaceVariant, fontSize = 14.sp)

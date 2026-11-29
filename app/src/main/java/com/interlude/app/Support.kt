@@ -40,11 +40,11 @@ import androidx.compose.ui.unit.sp
 
 /**
  * Two ways to tip, chosen by build:
- *  - SHOW_DONATE_LINK = true  -> an outside donation link (direct-APK build; keep DONATE_URL filled in).
- *  - SHOW_DONATE_LINK = false -> in-app tips through Google Play Billing (Play Store build; see Billing.kt).
- * Set this per build before you package the app. It is NOT read from where the app was installed.
+ *  - Default build (direct APK): an outside donation link. Fill in DONATE_URL.
+ *  - Play build (`-PplayBuild=true`): in-app tips through Google Play Billing (see Billing.kt).
+ * It is chosen when you build, NOT read from where the app was installed.
  */
-const val SHOW_DONATE_LINK = true
+val SHOW_DONATE_LINK: Boolean = !BuildConfig.PLAY_BUILD
 
 /** TODO: paste your donation page here (Ko-fi, PayPal.me, GCash link page, etc.). Leave empty until it exists. */
 const val DONATE_URL = ""
@@ -91,11 +91,13 @@ fun SupportCard(st: AppState) {
                 )
                 Spacer(Modifier.height(12.dp))
                 if (SHOW_DONATE_LINK) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(enabled = DONATE_URL.isNotBlank(), onClick = { openUrl(ctx, DONATE_URL) }) { Text("Donate") }
-                        OutlinedButton(onClick = { confirm = true }) { Text("I've donated") }
-                    }
-                    if (DONATE_URL.isBlank()) {
+                    // Without a real donation page there is nothing to donate to, so no trust-based unlock either.
+                    if (DONATE_URL.isNotBlank()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { openUrl(ctx, DONATE_URL) }) { Text("Donate") }
+                            OutlinedButton(onClick = { confirm = true }) { Text("I've donated") }
+                        }
+                    } else {
                         Spacer(Modifier.height(4.dp))
                         Text("The donation link is not set up yet.", fontSize = 14.sp, color = c.onSurfaceVariant)
                     }
@@ -106,7 +108,7 @@ fun SupportCard(st: AppState) {
         }
     }
 
-    if (confirm && SHOW_DONATE_LINK) {
+    if (confirm && SHOW_DONATE_LINK && DONATE_URL.isNotBlank()) {
         AlertDialog(
             onDismissRequest = { confirm = false },
             containerColor = c.surface,
