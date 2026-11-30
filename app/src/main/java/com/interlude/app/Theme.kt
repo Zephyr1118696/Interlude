@@ -73,14 +73,14 @@ data class PaletteDef(
 )
 
 val Palettes = listOf(
-    PaletteDef("graphite", "Graphite", Color(0xFF3B3B38), Color(0xFFCFCEC8), Color(0xFF1A1A18), Color(0xFF7F7A72), Color(0xFF8E867E)),
+    PaletteDef("mono", "Mono", Color(0xFF3B3B38), Color(0xFFCFCEC8), Color(0xFF1A1A18), Color(0xFF7F7A72), Color(0xFF8E867E)),
     PaletteDef("sage", "Sage", Color(0xFF4E6B5A), Color(0xFF9DB8A6), Color(0xFF12201A), Color(0xFFA9BA96), Color(0xFF6E926A)),
     PaletteDef("clay", "Clay", Color(0xFF9C5F47), Color(0xFFD7A48F), Color(0xFF2A1710), Color(0xFFD9A87C), Color(0xFFB76F4A)),
     PaletteDef("rose", "Rose", Color(0xFF9A5566), Color(0xFFD6A0AE), Color(0xFF2A1219), Color(0xFFC47E8E), Color(0xFFB06E80)),
     PaletteDef("olive", "Olive", Color(0xFF667338), Color(0xFFB4C27A), Color(0xFF1E2409), Color(0xFFB9BE8C), Color(0xFF7D8E4A)),
     PaletteDef("sand", "Sand", Color(0xFF7D6E51), Color(0xFFCDBD9B), Color(0xFF241D0E), Color(0xFFC2A87C), Color(0xFFA69166)),
-    PaletteDef("amethyst", "Amethyst", Color(0xFF6B4F8C), Color(0xFFB8A0D6), Color(0xFF1F1528), Color(0xFFC7AED4), Color(0xFF8A75A8)),
-    PaletteDef("sapphire", "Sapphire", Color(0xFF3F5F8A), Color(0xFF9BB7DA), Color(0xFF101A28), Color(0xFF6E94C2), Color(0xFF5A7FA8))
+    PaletteDef("lilac", "Lilac", Color(0xFF6B4F8C), Color(0xFFB8A0D6), Color(0xFF1F1528), Color(0xFFC7AED4), Color(0xFF8A75A8)),
+    PaletteDef("sky", "Sky", Color(0xFF3F5F8A), Color(0xFF9BB7DA), Color(0xFF101A28), Color(0xFF6E94C2), Color(0xFF5A7FA8))
 )
 
 /** Falls back to the first palette, so a setting saved by an older version never breaks the app. */

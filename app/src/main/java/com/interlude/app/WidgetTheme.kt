@@ -23,12 +23,12 @@ object WidgetTheme {
     fun soon(ctx: Context): Int = Color.parseColor(if (isNight(ctx)) "#D2B463" else "#6E5414")
 
     private val accentLight = mapOf(
-        "graphite" to "#7F7A72", "sage" to "#A9BA96", "clay" to "#D9A87C", "rose" to "#C47E8E",
-        "olive" to "#B9BE8C", "sand" to "#C2A87C", "amethyst" to "#C7AED4", "sapphire" to "#6E94C2"
+        "mono" to "#7F7A72", "sage" to "#A9BA96", "clay" to "#D9A87C", "rose" to "#C47E8E",
+        "olive" to "#B9BE8C", "sand" to "#C2A87C", "lilac" to "#C7AED4", "sky" to "#6E94C2"
     )
     private val accentDark = mapOf(
-        "graphite" to "#8E867E", "sage" to "#6E926A", "clay" to "#B76F4A", "rose" to "#B06E80",
-        "olive" to "#7D8E4A", "sand" to "#A69166", "amethyst" to "#8A75A8", "sapphire" to "#5A7FA8"
+        "mono" to "#8E867E", "sage" to "#6E926A", "clay" to "#B76F4A", "rose" to "#B06E80",
+        "olive" to "#7D8E4A", "sand" to "#A69166", "lilac" to "#8A75A8", "sky" to "#5A7FA8"
     )
 
     /** The theme's accent, in the user's chosen theme. */
