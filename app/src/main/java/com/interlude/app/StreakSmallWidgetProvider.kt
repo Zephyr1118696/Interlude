@@ -62,7 +62,7 @@ class StreakSmallWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.w_ss_count, sv.current.toString())
                 views.setTextViewText(R.id.w_ss_best, "Best ${sv.best}")
                 views.setInt(R.id.w_ss_flame, "setColorFilter", if (sv.current == 0) WidgetTheme.muted(ctx) else Color.parseColor("#E87524"))
-                views.setInt(R.id.w_ss_hole, "setColorFilter", if (sv.current == 0) WidgetTheme.muted(ctx) else Color.parseColor("#FFEB3B"))
+                views.setInt(R.id.w_ss_hole, "setColorFilter", if (sv.current == 0) Color.parseColor("#404040") else Color.parseColor("#FFEB3B"))
             } catch (e: Exception) {
                 views.setTextViewText(R.id.w_ss_count, "0")
                 views.setTextViewText(R.id.w_ss_best, "")
