@@ -14,35 +14,32 @@
 
         <ImageView
             android:id="@+id/w_ss_flame"
-            android:layout_width="96dp"
-            android:layout_height="96dp"
-            android:layout_gravity="center"
-            android:src="@drawable/ic_flame_filled"
-            android:contentDescription="@string/widget_streak_small_title" />
+            android:layout_width="90dp"
+            android:layout_height="90dp"
+            android:contentDescription="@string/widget_streak_small_title"
+            android:src="@drawable/ic_flame_filled" />
 
         <ImageView
             android:id="@+id/w_ss_hole"
-            android:layout_width="96dp"
-            android:layout_height="96dp"
-            android:layout_gravity="center"
+            android:layout_width="90dp"
+            android:layout_height="90dp"
             android:src="@drawable/ic_flame_hole" />
-
-        <TextView
-            android:id="@+id/w_ss_count"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:text="0"
-            android:textStyle="bold"
-            android:textSize="48sp" />
     </FrameLayout>
+
+    <TextView
+        android:id="@+id/w_ss_count"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="0"
+        android:textStyle="bold"
+        android:textSize="20sp" />
 
     <TextView
         android:id="@+id/w_ss_label"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/widget_streak_small_label"
-        android:textSize="14sp" />
+        android:textSize="12sp" />
 
     <TextView
         android:id="@+id/w_ss_best"
