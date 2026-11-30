@@ -72,16 +72,84 @@ data class PaletteDef(
     val locked: Boolean = false
 )
 
+
+
+
 val Palettes = listOf(
-    PaletteDef("mono", "Mono", Color(0xFF3B3B38), Color(0xFFCFCEC8), Color(0xFF1A1A18), Color(0xFF7F7A72), Color(0xFF8E867E)),
-    PaletteDef("sage", "Sage", Color(0xFF4E6B5A), Color(0xFF9DB8A6), Color(0xFF12201A), Color(0xFFA9BA96), Color(0xFF6E926A)),
-    PaletteDef("clay", "Clay", Color(0xFF9C5F47), Color(0xFFD7A48F), Color(0xFF2A1710), Color(0xFFD9A87C), Color(0xFFB76F4A)),
-    PaletteDef("rose", "Rose", Color(0xFF9A5566), Color(0xFFD6A0AE), Color(0xFF2A1219), Color(0xFFC47E8E), Color(0xFFB06E80)),
-    PaletteDef("olive", "Olive", Color(0xFF667338), Color(0xFFB4C27A), Color(0xFF1E2409), Color(0xFFB9BE8C), Color(0xFF7D8E4A)),
-    PaletteDef("sand", "Sand", Color(0xFF7D6E51), Color(0xFFCDBD9B), Color(0xFF241D0E), Color(0xFFC2A87C), Color(0xFFA69166)),
-    PaletteDef("lilac", "Lilac", Color(0xFF6B4F8C), Color(0xFFB8A0D6), Color(0xFF1F1528), Color(0xFFC7AED4), Color(0xFF8A75A8)),
-    PaletteDef("sky", "Sky", Color(0xFF3F5F8A), Color(0xFF9BB7DA), Color(0xFF101A28), Color(0xFF6E94C2), Color(0xFF5A7FA8))
+    PaletteDef(
+        id = "mono",
+        label = "Mono",
+        light = Color(0xFF55534E),
+        dark = Color(0xFFAAA69C),
+        onDark = Color(0xFFE5E2DA),
+        accentLight = Color(0xFF9B958A),
+        accentDark = Color(0xFF8E8A82)
+    ),
+    PaletteDef(
+        id = "sage",
+        label = "Sage",
+        light = Color(0xFF75A982),
+        dark = Color(0xFF85B38D),
+        onDark = Color(0xFFD4E5D2),
+        accentLight = Color(0xFFA0CCA0),
+        accentDark = Color(0xFF9DBE9E)
+    ),
+    PaletteDef(
+        id = "clay",
+        label = "Clay",
+        light = Color(0xFFE28A65),
+        dark = Color(0xFFD58D70),
+        onDark = Color(0xFFF2D7C9),
+        accentLight = Color(0xFFF0AD87),
+        accentDark = Color(0xFFD9A083)
+    ),
+    PaletteDef(
+        id = "rose",
+        label = "Rose",
+        light = Color(0xFFD77E9B),
+        dark = Color(0xFFD18BA1),
+        onDark = Color(0xFFF1D6DF),
+        accentLight = Color(0xFFEBA2B5),
+        accentDark = Color(0xFFD9A0B0)
+    ),
+    PaletteDef(
+        id = "olive",
+        label = "Olive",
+        light = Color(0xFFA5AC58),
+        dark = Color(0xFFAEB66A),
+        onDark = Color(0xFFE5E8C5),
+        accentLight = Color(0xFFC1C979),
+        accentDark = Color(0xFFBFC58A)
+    ),
+    PaletteDef(
+        id = "sand",
+        label = "Sand",
+        light = Color(0xFFC5A36C),
+        dark = Color(0xFFC6A675),
+        onDark = Color(0xFFF0E4CE),
+        accentLight = Color(0xFFDCC18E),
+        accentDark = Color(0xFFD5BD94)
+    ),
+    PaletteDef(
+        id = "lilac",
+        label = "Lilac",
+        light = Color(0xFFA184C4),
+        dark = Color(0xFFA98CCB),
+        onDark = Color(0xFFE6D9F2),
+        accentLight = Color(0xFFC0A3E0),
+        accentDark = Color(0xFFC0A9D9)
+    ),
+    PaletteDef(
+        id = "sky",
+        label = "Sky",
+        light = Color(0xFF69B5ED),
+        dark = Color(0xFF78B1DD),
+        onDark = Color(0xFFD8EAF8),
+        accentLight = Color(0xFF91CEF5),
+        accentDark = Color(0xFF91BFE0)
+    )
 )
+
 
 /** Falls back to the first palette, so a setting saved by an older version never breaks the app. */
 fun paletteOf(id: String): PaletteDef = Palettes.firstOrNull { it.id == id } ?: Palettes[0]

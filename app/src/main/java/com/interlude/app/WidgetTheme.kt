@@ -1,3 +1,4 @@
+
 package com.interlude.app
 
 import android.content.Context
@@ -14,27 +15,50 @@ object WidgetTheme {
         return flags == Configuration.UI_MODE_NIGHT_YES
     }
 
-    fun bgRes(ctx: Context): Int = if (isNight(ctx)) R.drawable.widget_bg_dark else R.drawable.widget_bg
-    fun rowRes(ctx: Context): Int = if (isNight(ctx)) R.drawable.widget_row_bg_dark else R.drawable.widget_row_bg
+    fun bgRes(ctx: Context): Int =
+        if (isNight(ctx)) R.drawable.widget_bg_dark else R.drawable.widget_bg
 
-    fun ink(ctx: Context): Int = Color.parseColor(if (isNight(ctx)) "#ECEBE6" else "#1D1D1B")
-    fun muted(ctx: Context): Int = Color.parseColor(if (isNight(ctx)) "#9A9993" else "#6B6A64")
-    fun over(ctx: Context): Int = Color.parseColor(if (isNight(ctx)) "#E39A90" else "#A13B30")
-    fun soon(ctx: Context): Int = Color.parseColor(if (isNight(ctx)) "#D2B463" else "#6E5414")
+    fun rowRes(ctx: Context): Int =
+        if (isNight(ctx)) R.drawable.widget_row_bg_dark else R.drawable.widget_row_bg
+
+    fun ink(ctx: Context): Int =
+        Color.parseColor(if (isNight(ctx)) "#ECEBE6" else "#1D1D1B")
+
+    fun muted(ctx: Context): Int =
+        Color.parseColor(if (isNight(ctx)) "#9A9993" else "#6B6A64")
+
+    fun over(ctx: Context): Int =
+        Color.parseColor(if (isNight(ctx)) "#E39A90" else "#A13B30")
+
+    fun soon(ctx: Context): Int =
+        Color.parseColor(if (isNight(ctx)) "#D2B463" else "#6E5414")
 
     private val accentLight = mapOf(
-        "mono" to "#7F7A72", "sage" to "#A9BA96", "clay" to "#D9A87C", "rose" to "#C47E8E",
-        "olive" to "#B9BE8C", "sand" to "#C2A87C", "lilac" to "#C7AED4", "sky" to "#6E94C2"
+        "mono" to "#55534E",
+        "sage" to "#75A982",
+        "clay" to "#E28A65",
+        "rose" to "#D77E9B",
+        "olive" to "#A5AC58",
+        "sand" to "#C5A36C",
+        "lilac" to "#A184C4",
+        "sky" to "#69B5ED"
     )
+
     private val accentDark = mapOf(
-        "mono" to "#8E867E", "sage" to "#6E926A", "clay" to "#B76F4A", "rose" to "#B06E80",
-        "olive" to "#7D8E4A", "sand" to "#A69166", "lilac" to "#8A75A8", "sky" to "#5A7FA8"
+        "mono" to "#AAA69C",
+        "sage" to "#85B38D",
+        "clay" to "#D58D70",
+        "rose" to "#D18BA1",
+        "olive" to "#AEB66A",
+        "sand" to "#C6A675",
+        "lilac" to "#A98CCB",
+        "sky" to "#78B1DD"
     )
 
     /** The theme's accent, in the user's chosen theme. */
     fun accent(ctx: Context): Int {
         val id = effectivePalette(Store.state.value)
         val hex = if (isNight(ctx)) accentDark[id] else accentLight[id]
-        return Color.parseColor(hex ?: "#7F7A72")
+        return Color.parseColor(hex ?: "#55534E")
     }
 }
