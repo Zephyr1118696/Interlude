@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.sp
  *  - Flat colors only. No gradients, no see-through panels, no glow.
  *  - One neutral background, one surface, one thin border, and ONE accent color.
  *  - One font at a time (Inter by default; the user picks another in Settings > Font, see Fonts.kt).
- *    Sizes: 12, 14, 16, 20, 28, 48. Spacing in steps of 4.
+ *    Sizes: 12, 14, 16, 20, 28, 48. Spacing: 4 for tight gaps, then 8, 12, 16, 24.
  * The only other colors are status tones (ok, warning, bad), which are muted and used for text and small pills.
  */
 
@@ -110,6 +110,9 @@ fun tone(kind: String, dark: Boolean): Tone = when (kind) {
     "bad" -> if (dark) Tone(Color(0xFF3A2622), Color(0xFFE2A99F)) else Tone(Color(0xFFF1E1DE), Color(0xFF8A3A2E))
     else -> if (dark) Tone(Color(0xFF2A2A27), Color(0xFFB4B3AC)) else Tone(Color(0xFFE8E7E1), Color(0xFF55544E))
 }
+
+/** The amber that marks tasks adding time, shared by the rings, tour and setup. */
+fun countingColor(dark: Boolean): Color = if (dark) Color(0xFFD2B463) else Color(0xFFB7861E)
 
 @Composable
 fun InterludeTheme(palette: String, mode: String, font: String = "inter", content: @Composable () -> Unit) {

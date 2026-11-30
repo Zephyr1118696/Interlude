@@ -75,7 +75,7 @@ private fun DayRing(tasks: List<Task>, now: Long, selected: Boolean, dark: Boole
                 selected -> c.onPrimary
                 t.done -> c.primary
                 t.due != null && t.due < now -> c.error
-                else -> if (dark) Color(0xFFD2B463) else Color(0xFFB7861E)
+                else -> countingColor(dark)
             }
             drawArc(color, -90f + i * step + gap / 2f, step - gap, false, topLeft, arc, style = Stroke(sw))
         }

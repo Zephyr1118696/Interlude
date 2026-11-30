@@ -474,7 +474,7 @@ fun mainTaskColors(): TaskColors {
 }
 
 @Composable
-fun CheckCircle(done: Boolean, ring: Color, onClick: () -> Unit) {
+fun CheckCircle(done: Boolean, ring: Color, label: String, onClick: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -485,11 +485,15 @@ fun CheckCircle(done: Boolean, ring: Color, onClick: () -> Unit) {
             .clip(CircleShape)
             .background(bg.value)
             .border(2.dp, if (done) accent else ring, CircleShape)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .clickable(
+                interactionSource = interaction, indication = null,
+                onClickLabel = if (done) "Mark $label not done" else "Mark $label done",
+                role = Role.Button, onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         androidx.compose.animation.AnimatedVisibility(visible = done, enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(150)), exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100))) {
-            Icon(Icons.Filled.Check, contentDescription = "Done", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+            Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -518,7 +522,7 @@ fun TaskRow(
         ) {
             // A routine on a day it doesn't come up can't be ticked, and is greyed out.
             val notToday = task.cat == Cat.ROUTINE && !Schedule.listedToday(task, now)
-            CheckCircle(task.done, colors.muted, if (notToday) ({}) else onToggle)
+            CheckCircle(task.done, colors.muted, task.name, if (notToday) ({}) else onToggle)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(

@@ -140,7 +140,7 @@ fun SetupFlow(perms: PermState, onRefresh: () -> Unit, onFinished: () -> Unit) {
 @Composable
 private fun WelcomePage(onNext: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val amber = if (isDarkColors()) Color(0xFFD2B463) else Color(0xFFB7861E)
+    val amber = countingColor(isDarkColors())
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.weight(1f))
         // A small taste of the Dashboard ring: done, done, adding time, later, later.
@@ -294,7 +294,7 @@ private fun SetupAppPicker(installed: List<InstalledApp>, initial: Set<String>, 
                             AppIcon(app.pkg, 36.dp)
                             Spacer(Modifier.width(12.dp))
                             Text(app.label, modifier = Modifier.weight(1f), color = c.onSurface, fontWeight = FontWeight.Medium)
-                            CheckCircle(on, c.onSurfaceVariant) { picked = if (on) picked - app.pkg else picked + app.pkg }
+                            CheckCircle(on, c.onSurfaceVariant, app.label) { picked = if (on) picked - app.pkg else picked + app.pkg }
                         }
                     }
                 }

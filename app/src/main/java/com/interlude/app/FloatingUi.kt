@@ -20,6 +20,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -366,9 +367,14 @@ private fun FloatingCard(
     val cardShape = RoundedCornerShape(24.dp)
 
     // The dark scrim behind the card is drawn by FloatingRoot, so it stays put while the stages change.
-    Box(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(12.dp)) {
+    // Cap the card's width at its own height so it stays card-shaped on wide screens.
+    BoxWithConstraints(
+        Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(12.dp),
+        contentAlignment = Alignment.Center
+    ) {
         Column(
-            Modifier.fillMaxSize().clip(cardShape).background(c.background).border(1.dp, c.outline, cardShape)
+            Modifier.fillMaxWidth().fillMaxHeight().widthIn(max = maxHeight)
+                .clip(cardShape).background(c.background).border(1.dp, c.outline, cardShape)
         ) {
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState())
@@ -380,7 +386,7 @@ private fun FloatingCard(
                         MODE_CHECKIN -> "Time check"
                         MODE_BLOCKED -> "Blocked for today"
                         MODE_TIMESUP -> "Time's up"
-                        else -> "Is this important?"
+                        else -> "Pause before opening"
                     },
                     fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onSurface
                 )

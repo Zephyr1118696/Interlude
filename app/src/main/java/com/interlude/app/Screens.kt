@@ -94,10 +94,6 @@ private fun StatusPill(text: String, kind: String) {
     }
 }
 
-/** The ring's amber: tasks that are adding waiting time right now. Brighter than the "warn" text tone so it stands apart from a dark accent. */
-private val CountingLight = Color(0xFFB7861E)
-private val CountingDark = Color(0xFFD2B463)
-
 /**
  * The Dashboard: mostly graphics. What goes where is decided in [DashboardModel] (tested); this only draws it.
  * Tapping the task ring opens Tasks, and tapping a group opens Apps.
@@ -160,7 +156,7 @@ fun DashboardScreen(
         /* Tasks: the ring is the hero. Tap it to open the Tasks tab. */
         Gap(12)
         val ring = DashboardModel.tasks(st.tasks, now)
-        val counting = if (dark) CountingDark else CountingLight
+        val counting = countingColor(dark)
         AppCard(Modifier.clip(shape).clickable(onClickLabel = "Open tasks") { onOpenTasks() }.tourTarget("ring")) {
             Column(Modifier.padding(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -169,9 +165,9 @@ fun DashboardScreen(
                     Column(Modifier.weight(1f)) {
                         when {
                             ring.total == 0 && ring.optionalTotal == 0 ->
-                                Text("No tasks yet", fontSize = 14.sp, color = c.onSurfaceVariant)
+                                Text("Add your first task", fontSize = 14.sp, color = c.primary)
                             ring.counting.isNotEmpty() -> {
-                                Text("Still counting", fontSize = 12.sp, color = c.onSurfaceVariant)
+                                Text("Adding time to your wait", fontSize = 12.sp, color = c.onSurfaceVariant)
                                 ring.counting.take(3).forEach { t ->
                                     Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.size(10.dp).clip(CircleShape).background(counting))
@@ -187,7 +183,7 @@ fun DashboardScreen(
                                 Icon(Icons.Filled.Check, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    if (ring.done == ring.total) "All done" else "Nothing adding time",
+                                    if (ring.done == ring.total) "All done" else "All caught up",
                                     fontSize = 14.sp, color = c.onSurfaceVariant
                                 )
                             }
@@ -213,22 +209,21 @@ fun DashboardScreen(
 
         /* Groups: one bar each, and the wait you would get right now. Tap a group to open Apps. */
         Gap(24)
-        Rule()
+        SectionTitle("App groups")
         Gap(8)
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (st.groups.isEmpty()) {
-                    Text(
-                        "No groups yet", fontSize = 14.sp, color = c.onSurfaceVariant,
-                        modifier = Modifier.clickable(onClickLabel = "Open apps") { onOpenApps() }
-                    )
+                    OutlinedButton(onClick = onOpenApps, modifier = Modifier.fillMaxWidth()) {
+                        Text("Create your first group")
+                    }
                 }
                 st.groups.forEach { g ->
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Open apps") { onOpenApps() }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(g.name, fontWeight = FontWeight.SemiBold, color = c.onSurface)
                             Spacer(Modifier.width(8.dp))
-                            Text("${st.rawWaitSec(g, now)}s wait", fontSize = 12.sp, color = c.onSurfaceVariant)
+                            Text(fmtSec(st.rawWaitSec(g, now)) + " wait", fontSize = 12.sp, color = c.onSurfaceVariant)
                             Spacer(Modifier.weight(1f))
                             val limit = g.limitSec
                             Text(
@@ -242,7 +237,7 @@ fun DashboardScreen(
                             )
                         }
                         DashboardModel.usedFraction(g)?.let { f ->
-                            Gap(6)
+                            Gap(8)
                             UsageBar(f, g.isOver, c.surfaceVariant, c.primary, c.error)
                         }
                     }
@@ -252,7 +247,7 @@ fun DashboardScreen(
 
         /* Streak: the number, your best, and the last seven days as dots. */
         Gap(24)
-        Rule()
+        SectionTitle("Streak")
         Gap(8)
         val streakNow = DashboardModel.streakView(st, Routine.today())
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -286,7 +281,7 @@ fun DashboardScreen(
 
         /* Pauses: how many ended with you closing the app instead. */
         Gap(24)
-        Rule()
+        SectionTitle("Pauses")
         Gap(8)
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             Column {
@@ -295,14 +290,14 @@ fun DashboardScreen(
                     Spacer(Modifier.weight(1f))
                     if (st.pauses > 0) Text("${st.closed} closed instead", fontSize = 12.sp, color = c.onSurfaceVariant)
                 }
-                Gap(6)
+                Gap(8)
                 UsageBar(DashboardModel.closedShare(st.pauses, st.closed), false, c.surfaceVariant, c.primary, c.error)
             }
         }
 
         if (!frozen) {
             Gap(24)
-            Rule()
+            SectionTitle("Freeze")
             Gap(8)
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -456,7 +451,7 @@ fun TasksScreen(st: AppState) {
             Gap(8)
             val list = st.tasks.filter { it.cat == cat }.sortedWith(compareBy<Task>({ it.done }, { it.due ?: Long.MAX_VALUE }, { it.id }))
             if (list.isEmpty()) {
-                Text("Nothing here yet.", fontSize = 14.sp, color = c.onSurfaceVariant)
+                Text("Nothing here yet. Add one below.", fontSize = 14.sp, color = c.onSurface)
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     list.forEach { t ->
@@ -507,7 +502,7 @@ fun AppsScreen(st: AppState) {
         Gap(16)
         if (st.groups.isEmpty()) {
             AppCard {
-                Text("No groups yet. Make one and pick the apps you want to slow down.", color = c.onSurfaceVariant)
+                Text("No groups yet. Make one and pick the apps you want to slow down.", color = c.onSurface)
             }
         }
         st.groups.forEach { g ->
@@ -593,11 +588,11 @@ private fun GroupCard(g: Group, onEdit: () -> Unit, onEditRules: () -> Unit, onD
 
 private fun clampLimit(v: Int): Int = v.coerceIn(5, 720)
 
-/** "Wait 5s + 5s per task · check every 10 min · strict". Short on purpose. */
+/** "Wait 5s + 5s per task · check every 10 min · blocked when time runs out". Short on purpose. */
 private fun groupRulesLine(g: Group): String {
-    val parts = mutableListOf("Wait ${g.baseSec}s + ${g.perTaskSec}s per task")
+    val parts = mutableListOf("Wait ${fmtSec(g.baseSec)} + ${fmtSec(g.perTaskSec)} per task")
     parts += if (g.checkinMin > 0) "check every ${g.checkinMin} min" else "no time checks"
-    if (g.strict) parts += "strict"
+    if (g.strict) parts += "blocked when time runs out"
     when (g.sleep) {
         Sleep.Mode.BLOCK -> parts += "sleep: block"
         Sleep.Mode.DOUBLE -> parts += "sleep: x2"
@@ -729,7 +724,7 @@ private fun GroupDialog(group: Group?, st: AppState, startPage: Int = 0, onDismi
                                             fontWeight = FontWeight.Medium
                                         )
                                         if (locked) Text("In $owner", fontSize = 14.sp, color = c.onSurfaceVariant)
-                                        else CheckCircle(on, c.onSurfaceVariant) { picked = if (on) picked - app.pkg else picked + app.pkg }
+                                        else CheckCircle(on, c.onSurfaceVariant, app.label) { picked = if (on) picked - app.pkg else picked + app.pkg }
                                     }
                                 }
                             }
@@ -1036,7 +1031,7 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit, on
                     val rows = buildList {
                         st.groups.forEach { g ->
                             val limit = g.limitMin?.let { fmtHM(it * 60L) + " a day" } ?: "no limit"
-                            add(g.name to "${st.rawWaitSec(g)}s wait \u00b7 $limit" + (if (g.strict) " \u00b7 strict" else ""))
+                            add(g.name to "${fmtSec(st.rawWaitSec(g))} wait \u00b7 $limit" + (if (g.strict) " \u00b7 blocked when time runs out" else ""))
                         }
                         add("Freeze" to "streak resets")
                     }
