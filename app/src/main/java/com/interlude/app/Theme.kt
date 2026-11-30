@@ -82,8 +82,8 @@ val Palettes = listOf(
         light = Color(0xFF55534E),
         dark = Color(0xFFAAA69C),
         onDark = Color(0xFFE5E2DA),
-        accentLight = Color(0xFF9B958A),
-        accentDark = Color(0xFF8E8A82)
+        accentLight = Color(0xFF625D54),
+        accentDark = Color(0xFF68645C)
     ),
     PaletteDef(
         id = "sage",
@@ -91,8 +91,8 @@ val Palettes = listOf(
         light = Color(0xFF75A982),
         dark = Color(0xFF85B38D),
         onDark = Color(0xFFD4E5D2),
-        accentLight = Color(0xFFA0CCA0),
-        accentDark = Color(0xFF9DBE9E)
+        accentLight = Color(0xFF315F40),
+        accentDark = Color(0xFF4D7554)
     ),
     PaletteDef(
         id = "clay",
@@ -100,8 +100,8 @@ val Palettes = listOf(
         light = Color(0xFFE28A65),
         dark = Color(0xFFD58D70),
         onDark = Color(0xFFF2D7C9),
-        accentLight = Color(0xFFF0AD87),
-        accentDark = Color(0xFFD9A083)
+        accentLight = Color(0xFF98452F),
+        accentDark = Color(0xFF96583F)
     ),
     PaletteDef(
         id = "rose",
@@ -109,8 +109,8 @@ val Palettes = listOf(
         light = Color(0xFFD77E9B),
         dark = Color(0xFFD18BA1),
         onDark = Color(0xFFF1D6DF),
-        accentLight = Color(0xFFEBA2B5),
-        accentDark = Color(0xFFD9A0B0)
+        accentLight = Color(0xFF8E3858),
+        accentDark = Color(0xFF934F66)
     ),
     PaletteDef(
         id = "olive",
@@ -118,8 +118,8 @@ val Palettes = listOf(
         light = Color(0xFFA5AC58),
         dark = Color(0xFFAEB66A),
         onDark = Color(0xFFE5E8C5),
-        accentLight = Color(0xFFC1C979),
-        accentDark = Color(0xFFBFC58A)
+        accentLight = Color(0xFF5C6524),
+        accentDark = Color(0xFF68713A)
     ),
     PaletteDef(
         id = "sand",
@@ -127,8 +127,8 @@ val Palettes = listOf(
         light = Color(0xFFC5A36C),
         dark = Color(0xFFC6A675),
         onDark = Color(0xFFF0E4CE),
-        accentLight = Color(0xFFDCC18E),
-        accentDark = Color(0xFFD5BD94)
+        accentLight = Color(0xFF78552E),
+        accentDark = Color(0xFF806746)
     ),
     PaletteDef(
         id = "lilac",
@@ -136,8 +136,8 @@ val Palettes = listOf(
         light = Color(0xFFA184C4),
         dark = Color(0xFFA98CCB),
         onDark = Color(0xFFE6D9F2),
-        accentLight = Color(0xFFC0A3E0),
-        accentDark = Color(0xFFC0A9D9)
+        accentLight = Color(0xFF5D3C85),
+        accentDark = Color(0xFF6B548D)
     ),
     PaletteDef(
         id = "sky",
@@ -145,8 +145,8 @@ val Palettes = listOf(
         light = Color(0xFF69B5ED),
         dark = Color(0xFF78B1DD),
         onDark = Color(0xFFD8EAF8),
-        accentLight = Color(0xFF91CEF5),
-        accentDark = Color(0xFF91BFE0)
+        accentLight = Color(0xFF205E8B),
+        accentDark = Color(0xFF416B91)
     )
 )
 

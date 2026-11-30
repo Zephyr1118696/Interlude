@@ -945,13 +945,21 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit, on
                             InfoButton("A night is named for the day it starts. Friday night runs from Friday's bedtime to Saturday's wake time.")
                         }
                         Gap(8)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             java.time.DayOfWeek.values().forEach { d ->
                                 val on = (s.sleepNights and Schedule.bit(d)) != 0
                                 val label = d.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault())
-                                Pill(label, on, mainPillColors()) {
-                                    val next = s.sleepNights xor Schedule.bit(d)
-                                    if (next != 0) Store.setSettings { it.copy(sleepNights = next) } // always keep at least one night
+                                Box(
+                                    Modifier.size(36.dp).clip(CircleShape)
+                                        .background(if (on) c.primary else Color.Transparent)
+                                        .border(1.dp, if (on) c.primary else c.outline, CircleShape)
+                                        .clickable {
+                                            val next = s.sleepNights xor Schedule.bit(d)
+                                            if (next != 0) Store.setSettings { it.copy(sleepNights = next) }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) c.onPrimary else c.onSurface)
                                 }
                             }
                         }
@@ -999,8 +1007,6 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit, on
             }
         }
 
-        Gap(8)
-        SupportCard(st)
         Gap(8)
         CollapsibleSection("Help") {
             AppCard {

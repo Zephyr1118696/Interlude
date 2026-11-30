@@ -6,6 +6,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -17,7 +22,10 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -35,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -85,6 +94,8 @@ fun InterludeRoot(resumeTick: Int) {
     var askConsent by remember { mutableStateOf(false) }
     // The tour: -1 means it is not showing. It starts by itself once, after the first-run setup, and can be replayed from Settings.
     var tourStep by rememberSaveable { mutableIntStateOf(-1) }
+    var showWidgetsPopup by remember { mutableStateOf(false) }
+    var dontShowWidgetsAgain by remember { mutableStateOf(false) }
     LaunchedEffect(st.setupDone, st.tourDone) {
         if (st.setupDone && !st.tourDone && tourStep < 0) {
             tab = 0
@@ -100,6 +111,12 @@ fun InterludeRoot(resumeTick: Int) {
     // Accessibility already on but no agreement yet (for example an earlier install): ask now.
     LaunchedEffect(perms.accessibility, st.consent, showPerms) {
         if (perms.accessibility && !st.consent && !showPerms) askConsent = true
+    }
+    // Suggest widgets once, after setup, unless the user opted out.
+    LaunchedEffect(st.setupDone, showPerms, tourStep) {
+        if (st.setupDone && !showPerms && tourStep < 0 && !Store.widgetsPopupDismissed()) {
+            showWidgetsPopup = true
+        }
     }
 
     InterludeTheme(effectivePalette(st), st.settings.mode, st.settings.font) {
@@ -161,6 +178,30 @@ fun InterludeRoot(resumeTick: Int) {
                             AccessibilityConsentDialog(
                                 onAgree = { Store.setConsent(true); askConsent = false },
                                 onDecline = { askConsent = false }
+                            )
+                        }
+                        if (showWidgetsPopup) {
+                            AlertDialog(
+                                onDismissRequest = { showWidgetsPopup = false },
+                                containerColor = c.surface,
+                                title = { Text("Check out our widgets") },
+                                text = {
+                                    Column {
+                                        Text("Add Interlude widgets to your home screen for quick access to your streak and app groups.", color = c.onSurfaceVariant)
+                                        Spacer(Modifier.height(8.dp))
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(checked = dontShowWidgetsAgain, onCheckedChange = { dontShowWidgetsAgain = it })
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Don't show again", color = c.onSurfaceVariant)
+                                        }
+                                    }
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = {
+                                        if (dontShowWidgetsAgain) Store.setWidgetsPopupDismissed(true)
+                                        showWidgetsPopup = false
+                                    }) { Text("OK") }
+                                }
                             )
                         }
                         androidx.compose.animation.AnimatedContent(

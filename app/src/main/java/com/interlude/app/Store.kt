@@ -82,6 +82,10 @@ object Store {
         if (now > s.routineBest) change { it.copy(routineBest = now) }
     }
 
+    /** Whether the "check out our widgets" popup should be suppressed. */
+    fun widgetsPopupDismissed(): Boolean = prefs?.getBoolean("widgets_popup_dismissed", false) ?: false
+    fun setWidgetsPopupDismissed(v: Boolean) { prefs?.edit()?.putBoolean("widgets_popup_dismissed", v)?.apply() }
+
     /** Write the current state to disk. Usage ticks skip this and call it every few seconds instead. */
     fun flush() {
         prefs?.edit()?.putString(KEY, stateToJson(_state.value).toString())?.apply()
