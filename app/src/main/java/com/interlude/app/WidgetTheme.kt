@@ -22,19 +22,19 @@ object WidgetTheme {
     fun over(ctx: Context): Int = Color.parseColor(if (isNight(ctx)) "#E39A90" else "#A13B30")
     fun soon(ctx: Context): Int = Color.parseColor(if (isNight(ctx)) "#D2B463" else "#6E5414")
 
-    private val hexLight = mapOf(
-        "sage" to "#4E6B5A", "clay" to "#9C5F47", "ochre" to "#8C6D1F", "rose" to "#9A5566",
-        "graphite" to "#3B3B38", "olive" to "#667338", "sand" to "#7D6E51"
+    private val accentLight = mapOf(
+        "graphite" to "#7F7A72", "sage" to "#A9BA96", "clay" to "#D9A87C", "rose" to "#C47E8E",
+        "olive" to "#B9BE8C", "sand" to "#C2A87C", "amethyst" to "#C7AED4", "sapphire" to "#6E94C2"
     )
-    private val hexDark = mapOf(
-        "sage" to "#9DB8A6", "clay" to "#D7A48F", "ochre" to "#CDB061", "rose" to "#D6A0AE",
-        "graphite" to "#CFCEC8", "olive" to "#B4C27A", "sand" to "#CDBD9B"
+    private val accentDark = mapOf(
+        "graphite" to "#8E867E", "sage" to "#6E926A", "clay" to "#B76F4A", "rose" to "#B06E80",
+        "olive" to "#7D8E4A", "sand" to "#A69166", "amethyst" to "#8A75A8", "sapphire" to "#5A7FA8"
     )
 
-    /** The one accent color, in the user's chosen theme. */
+    /** The theme's accent, in the user's chosen theme. */
     fun accent(ctx: Context): Int {
         val id = effectivePalette(Store.state.value)
-        val hex = if (isNight(ctx)) hexDark[id] else hexLight[id]
-        return Color.parseColor(hex ?: "#3B3B38")
+        val hex = if (isNight(ctx)) accentDark[id] else accentLight[id]
+        return Color.parseColor(hex ?: "#7F7A72")
     }
 }

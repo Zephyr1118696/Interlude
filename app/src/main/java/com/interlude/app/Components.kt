@@ -188,7 +188,7 @@ fun ScreenTitle(title: String, subtitle: String = "") {
 
 @Composable
 fun SectionTitle(text: String) {
-    Text(text, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)
+    Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

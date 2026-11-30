@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.sp
 /*
  * Design rules for the whole app:
  *  - Flat colors only. No gradients, no see-through panels, no glow.
- *  - One neutral background, one surface, one thin border, and ONE accent color.
+ *  - 60-30-10 per theme: neutral (60%), main color (30%), accent (10%).
  *  - One font at a time (Inter by default; the user picks another in Settings > Font, see Fonts.kt).
  *    Sizes: 12, 14, 16, 20, 28, 48. Spacing: 4 for tight gaps, then 8, 12, 16, 24.
  * The only other colors are status tones (ok, warning, bad), which are muted and used for text and small pills.
@@ -59,26 +59,28 @@ fun typographyFor(family: FontFamily): Typography = Typography(
     labelSmall = style(family, 12, FontWeight.Medium, 1.3)
 )
 
-/** One accent, in a light and a dark version. Muted on purpose. */
+/** A main color (30%) and its own accent (10%), each in a light and a dark version. */
 data class PaletteDef(
     val id: String,
     val label: String,
     val light: Color,
     val dark: Color,
     val onDark: Color,
+    val accentLight: Color,
+    val accentDark: Color,
     /** Supporter-only theme. */
     val locked: Boolean = false
 )
 
 val Palettes = listOf(
-    PaletteDef("graphite", "Graphite", Color(0xFF3B3B38), Color(0xFFCFCEC8), Color(0xFF1A1A18)),
-    PaletteDef("sage", "Sage", Color(0xFF4E6B5A), Color(0xFF9DB8A6), Color(0xFF12201A)),
-    PaletteDef("clay", "Clay", Color(0xFF9C5F47), Color(0xFFD7A48F), Color(0xFF2A1710)),
-    PaletteDef("rose", "Rose", Color(0xFF9A5566), Color(0xFFD6A0AE), Color(0xFF2A1219)),
-    PaletteDef("olive", "Olive", Color(0xFF667338), Color(0xFFB4C27A), Color(0xFF1E2409)),
-    PaletteDef("sand", "Sand", Color(0xFF7D6E51), Color(0xFFCDBD9B), Color(0xFF241D0E)),
-    PaletteDef("amethyst", "Amethyst", Color(0xFF6B4F8C), Color(0xFFB8A0D6), Color(0xFF1F1528)),
-    PaletteDef("sapphire", "Sapphire", Color(0xFF3F5F8A), Color(0xFF9BB7DA), Color(0xFF101A28))
+    PaletteDef("graphite", "Graphite", Color(0xFF3B3B38), Color(0xFFCFCEC8), Color(0xFF1A1A18), Color(0xFF7F7A72), Color(0xFF8E867E)),
+    PaletteDef("sage", "Sage", Color(0xFF4E6B5A), Color(0xFF9DB8A6), Color(0xFF12201A), Color(0xFFA9BA96), Color(0xFF6E926A)),
+    PaletteDef("clay", "Clay", Color(0xFF9C5F47), Color(0xFFD7A48F), Color(0xFF2A1710), Color(0xFFD9A87C), Color(0xFFB76F4A)),
+    PaletteDef("rose", "Rose", Color(0xFF9A5566), Color(0xFFD6A0AE), Color(0xFF2A1219), Color(0xFFC47E8E), Color(0xFFB06E80)),
+    PaletteDef("olive", "Olive", Color(0xFF667338), Color(0xFFB4C27A), Color(0xFF1E2409), Color(0xFFB9BE8C), Color(0xFF7D8E4A)),
+    PaletteDef("sand", "Sand", Color(0xFF7D6E51), Color(0xFFCDBD9B), Color(0xFF241D0E), Color(0xFFC2A87C), Color(0xFFA69166)),
+    PaletteDef("amethyst", "Amethyst", Color(0xFF6B4F8C), Color(0xFFB8A0D6), Color(0xFF1F1528), Color(0xFFC7AED4), Color(0xFF8A75A8)),
+    PaletteDef("sapphire", "Sapphire", Color(0xFF3F5F8A), Color(0xFF9BB7DA), Color(0xFF101A28), Color(0xFF6E94C2), Color(0xFF5A7FA8))
 )
 
 /** Falls back to the first palette, so a setting saved by an older version never breaks the app. */
@@ -111,8 +113,9 @@ fun tone(kind: String, dark: Boolean): Tone = when (kind) {
     else -> if (dark) Tone(Color(0xFF2A2A27), Color(0xFFB4B3AC)) else Tone(Color(0xFFE8E7E1), Color(0xFF55544E))
 }
 
-/** The amber that marks tasks adding time, shared by the rings, tour and setup. */
-fun countingColor(dark: Boolean): Color = if (dark) Color(0xFFD2B463) else Color(0xFFB7861E)
+/** Ink on an accent: only rings and strokes use it, so 3:1 is the target. */
+internal fun onAccent(accent: Color, dark: Boolean): Color =
+    if (accent.luminance() < 0.4f) Color.White else if (dark) Color(0xFF131312) else Color(0xFF1D1D1B)
 
 @Composable
 fun InterludeTheme(palette: String, mode: String, font: String = "inter", content: @Composable () -> Unit) {
@@ -126,7 +129,7 @@ fun InterludeTheme(palette: String, mode: String, font: String = "inter", conten
         darkColorScheme(
             primary = p.dark, onPrimary = p.onDark,
             primaryContainer = raised, onPrimaryContainer = ink,
-            secondary = p.dark, onSecondary = p.onDark,
+            secondary = p.accentDark, onSecondary = onAccent(p.accentDark, true),
             secondaryContainer = raised, onSecondaryContainer = ink,
             tertiary = p.dark, onTertiary = p.onDark,
             tertiaryContainer = raised, onTertiaryContainer = ink,
@@ -144,14 +147,14 @@ fun InterludeTheme(palette: String, mode: String, font: String = "inter", conten
             surfaceContainerHigh = surface, surfaceContainerHighest = raised
         )
     } else {
-        val bg = Color(0xFFF6F5F1)
+        val bg = Color(0xFFFFFFFF)
         val surface = Color(0xFFFFFFFF)
         val raised = Color(0xFFEAE8E2)
         val ink = Color(0xFF1D1D1B)
         lightColorScheme(
             primary = p.light, onPrimary = Color.White,
             primaryContainer = raised, onPrimaryContainer = ink,
-            secondary = p.light, onSecondary = Color.White,
+            secondary = p.accentLight, onSecondary = onAccent(p.accentLight, false),
             secondaryContainer = raised, onSecondaryContainer = ink,
             tertiary = p.light, onTertiary = Color.White,
             tertiaryContainer = raised, onTertiaryContainer = ink,
@@ -162,7 +165,7 @@ fun InterludeTheme(palette: String, mode: String, font: String = "inter", conten
             inverseSurface = ink, inverseOnSurface = bg, inversePrimary = p.dark,
             error = Color(0xFFA13B30), onError = Color.White,
             errorContainer = Color(0xFFF1E1DE), onErrorContainer = Color(0xFF8A3A2E),
-            outline = Color(0xFFDDDAD2), outlineVariant = Color(0xFFDDDAD2),
+            outline = Color(0xFFBFB9AC), outlineVariant = Color(0xFFBFB9AC),
             scrim = Color.Black,
             surfaceBright = surface, surfaceDim = bg,
             surfaceContainerLowest = surface, surfaceContainerLow = surface, surfaceContainer = surface,

@@ -63,7 +63,7 @@ fun TourOverlay(step: Int, onStep: (Int) -> Unit, onOpenTab: (Int) -> Unit, onEn
     val c = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val last = step == Onboarding.tour.lastIndex
-    val amber = countingColor(isDarkColors())
+    val amber = c.secondary
 
     fun next() {
         s.tapTab?.let(onOpenTab)

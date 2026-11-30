@@ -59,7 +59,7 @@ private fun deadlinesByDay(tasks: List<Task>): Map<LocalDate, List<Task>> =
 
 /** A day's deadlines as a ring, the same language as the dashboard: one segment per task. */
 @Composable
-private fun DayRing(tasks: List<Task>, now: Long, selected: Boolean, dark: Boolean, modifier: Modifier = Modifier) {
+private fun DayRing(tasks: List<Task>, now: Long, selected: Boolean, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     Canvas(modifier) {
         val sw = 2.5.dp.toPx()
@@ -75,7 +75,7 @@ private fun DayRing(tasks: List<Task>, now: Long, selected: Boolean, dark: Boole
                 selected -> c.onPrimary
                 t.done -> c.primary
                 t.due != null && t.due < now -> c.error
-                else -> countingColor(dark)
+                else -> c.secondary
             }
             drawArc(color, -90f + i * step + gap / 2f, step - gap, false, topLeft, arc, style = Stroke(sw))
         }
@@ -91,7 +91,6 @@ fun CalendarScreen(st: AppState) {
     var selected by remember { mutableStateOf(today) }
     val tc = mainTaskColors()
     val c = MaterialTheme.colorScheme
-    val dark = isDarkColors()
     val byDay = remember(st.tasks) { deadlinesByDay(st.tasks) }
     var editing by remember { mutableStateOf<Task?>(null) }
 
@@ -145,7 +144,7 @@ fun CalendarScreen(st: AppState) {
                                 if (date != null) {
                                     val dayTasks = byDay[date] ?: emptyList()
                                     if (dayTasks.isNotEmpty()) {
-                                        DayRing(dayTasks, now, date == selected, dark, Modifier.fillMaxSize())
+                                        DayRing(dayTasks, now, date == selected, Modifier.fillMaxSize())
                                     }
                                     Text(
                                         "${date.dayOfMonth}", fontSize = 14.sp,

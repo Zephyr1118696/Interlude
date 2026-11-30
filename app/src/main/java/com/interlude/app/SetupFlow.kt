@@ -140,7 +140,7 @@ fun SetupFlow(perms: PermState, onRefresh: () -> Unit, onFinished: () -> Unit) {
 @Composable
 private fun WelcomePage(onNext: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val amber = countingColor(isDarkColors())
+    val amber = c.secondary
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.weight(1f))
         // A small taste of the Dashboard ring: done, done, adding time, later, later.
