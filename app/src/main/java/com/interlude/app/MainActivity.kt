@@ -2,6 +2,7 @@ package com.interlude.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -91,6 +92,11 @@ fun InterludeRoot(resumeTick: Int) {
         }
     }
     val targets = remember { TourTargets() }
+    // System Back: close the tour, leave the permissions page, or return to the Dashboard before leaving the app.
+    // The one registered last wins, so the tour is checked last.
+    BackHandler(enabled = st.setupDone && !showPerms && tourStep < 0 && tab != 0) { tab = 0 }
+    BackHandler(enabled = st.setupDone && showPerms) { showPerms = false }
+    BackHandler(enabled = tourStep >= 0) { tourStep = -1; Store.setTourDone(true) }
     // Accessibility already on but no agreement yet (for example an earlier install): ask now.
     LaunchedEffect(perms.accessibility, st.consent, showPerms) {
         if (perms.accessibility && !st.consent && !showPerms) askConsent = true
@@ -125,14 +131,14 @@ fun InterludeRoot(resumeTick: Int) {
                                     modifier = Modifier.tourTarget("tab$i").padding(horizontal = 4.dp),
                                     selected = tab == i,
                                     onClick = { tab = i },
-                                    icon = { Icon(icon, contentDescription = label) },
+                                    icon = { Icon(icon, contentDescription = null) }, // the label below already names it
                                     label = {
                                         Text(
                                             text = label,
                                             style = MaterialTheme.typography.labelMedium,
                                             maxLines = 1,
                                             softWrap = false,
-                                            overflow = TextOverflow.Visible,
+                                            overflow = TextOverflow.Ellipsis,
                                             textAlign = TextAlign.Center
                                         )
                                     },

@@ -113,6 +113,13 @@ fun tone(kind: String, dark: Boolean): Tone = when (kind) {
     else -> if (dark) Tone(Color(0xFF2A2A27), Color(0xFFB4B3AC)) else Tone(Color(0xFFE8E7E1), Color(0xFF55544E))
 }
 
+/**
+ * Border for things you tap or type into (unselected pills, text fields). The decorative hairline
+ * [outline] is only about 2:1 on the page, which is too faint to find a control by; this is about 3.5:1.
+ */
+@Composable
+fun controlOutline(): Color = if (isDarkColors()) Color(0xFF6E6D66) else Color(0xFF8C8678)
+
 /** Ink on an accent: only rings and strokes use it, so 3:1 is the target. */
 internal fun onAccent(accent: Color, dark: Boolean): Color =
     if (accent.luminance() < 0.4f) Color.White else if (dark) Color(0xFF131312) else Color(0xFF1D1D1B)

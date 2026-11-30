@@ -20,8 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +48,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.TextStyle
+import java.time.temporal.WeekFields
 import java.util.Locale
 
 private fun Long.toLocalDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -102,20 +103,22 @@ fun CalendarScreen(st: AppState) {
             Column {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { month = month.minusMonths(1) }) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Previous month", tint = c.onSurfaceVariant)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous month", tint = c.onSurfaceVariant)
                     }
                     Text(
                         month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + month.year,
                         fontSize = 16.sp, fontWeight = FontWeight.Medium, color = c.onSurface
                     )
                     IconButton(onClick = { month = month.plusMonths(1) }) {
-                        Icon(Icons.Filled.ArrowForward, contentDescription = "Next month", tint = c.onSurfaceVariant)
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next month", tint = c.onSurfaceVariant)
                     }
                 }
                 Gap(4)
+                // The week starts on the phone's first day of the week (Sunday, Monday, Saturday...).
+                val weekStart = remember { WeekFields.of(Locale.getDefault()).firstDayOfWeek }
                 Row(Modifier.fillMaxWidth()) {
                     for (d in 0..6) {
-                        val dow = DayOfWeek.of(((DayOfWeek.SUNDAY.value - 1 + d) % 7) + 1)
+                        val dow = DayOfWeek.of(((weekStart.value - 1 + d) % 7) + 1)
                         Text(
                             dow.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(1),
                             modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -125,7 +128,7 @@ fun CalendarScreen(st: AppState) {
                 }
                 Gap(4)
                 val first = month.atDay(1)
-                val leading = (first.dayOfWeek.value % 7) // Sunday-first grid
+                val leading = (first.dayOfWeek.value - weekStart.value + 7) % 7
                 val daysInMonth = month.lengthOfMonth()
                 val cells = leading + daysInMonth
                 val rows = (cells + 6) / 7

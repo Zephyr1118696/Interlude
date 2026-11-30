@@ -87,6 +87,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -178,7 +184,10 @@ fun AppIcon(pkg: String, size: Dp = 36.dp) {
 @Composable
 fun ScreenTitle(title: String, subtitle: String = "") {
     Column {
-        Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+        Text(
+            title, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() }
+        )
         if (subtitle.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
             Text(subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -188,7 +197,10 @@ fun ScreenTitle(title: String, subtitle: String = "") {
 
 @Composable
 fun SectionTitle(text: String) {
-    Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+        text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.semantics { heading() }
+    )
 }
 
 @Composable
@@ -308,7 +320,7 @@ fun InfoButton(text: String, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     Box(modifier) {
         Box(
-            Modifier.size(36.dp).clip(CircleShape)
+            Modifier.size(48.dp).clip(CircleShape)
                 .clickable(onClickLabel = "Show explanation", role = Role.Button) { open = !open },
             contentAlignment = Alignment.Center
         ) {
@@ -432,17 +444,20 @@ data class PillColors(val fg: Color, val selFg: Color, val selBg: Color, val bor
 @Composable
 fun mainPillColors(): PillColors {
     val c = MaterialTheme.colorScheme
-    return PillColors(c.onSurfaceVariant, c.onPrimary, c.primary, c.outline)
+    return PillColors(c.onSurfaceVariant, c.onPrimary, c.primary, controlOutline())
 }
 
 @Composable
 fun Pill(text: String, selected: Boolean, colors: PillColors, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
+    // The outer modifiers give a 48dp touch target and tell TalkBack which option is chosen.
     Box(
-        Modifier.clip(shape)
+        Modifier.minimumInteractiveComponentSize()
+            .semantics { this.selected = selected }
+            .clip(shape)
             .background(if (selected) colors.selBg else Color.Transparent)
             .border(1.dp, if (selected) colors.selBg else colors.border, shape)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
         Text(
@@ -480,21 +495,27 @@ fun CheckCircle(done: Boolean, ring: Color, label: String, onClick: () -> Unit) 
     val pressed by interaction.collectIsPressedAsState()
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.82f else 1f, androidx.compose.animation.core.tween(140), label = "pulse")
     val bg = androidx.compose.animation.animateColorAsState(if (done) accent else Color.Transparent, androidx.compose.animation.core.tween(150), label = "checkbg")
+    // The circle stays 30dp; the toggleable box around it is 48dp so it is easy to hit, and TalkBack hears a checkbox.
+    Box(
+        Modifier.size(48.dp)
+            .toggleable(
+                value = done, interactionSource = interaction, indication = null,
+                role = Role.Checkbox, onValueChange = { onClick() }
+            )
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
     Box(
         Modifier.size(30.dp).scale(scale)
             .clip(CircleShape)
             .background(bg.value)
-            .border(2.dp, if (done) accent else ring, CircleShape)
-            .clickable(
-                interactionSource = interaction, indication = null,
-                onClickLabel = if (done) "Mark $label not done" else "Mark $label done",
-                role = Role.Button, onClick = onClick
-            ),
+            .border(2.dp, if (done) accent else ring, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         androidx.compose.animation.AnimatedVisibility(visible = done, enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(150)), exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100))) {
             Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
         }
+    }
     }
 }
 
@@ -517,14 +538,14 @@ fun TaskRow(
         if (task.cat == Cat.IMPORTANT) Box(Modifier.width(4.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
         else Spacer(Modifier.width(4.dp))
         Row(
-            Modifier.weight(1f).padding(start = 9.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+            Modifier.weight(1f).padding(start = 0.dp, top = 2.dp, bottom = 2.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // A routine on a day it doesn't come up can't be ticked, and is greyed out.
             val notToday = task.cat == Cat.ROUTINE && !Schedule.listedToday(task, now)
             CheckCircle(task.done, colors.muted, task.name, if (notToday) ({}) else onToggle)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+            Spacer(Modifier.width(3.dp))
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Text(
                     task.name,
                     fontWeight = FontWeight.Medium,
@@ -628,7 +649,7 @@ data class FormColors(
 @Composable
 fun mainFormColors(): FormColors {
     val c = MaterialTheme.colorScheme
-    return FormColors(c.onSurface, c.onSurfaceVariant, c.outline, mainPillColors(), c.primary, c.onPrimary)
+    return FormColors(c.onSurface, c.onSurfaceVariant, controlOutline(), mainPillColors(), c.primary, c.onPrimary)
 }
 
 fun pickDateTime(ctx: Context, initial: Long, onPicked: (Long) -> Unit) {

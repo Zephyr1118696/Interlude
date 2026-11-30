@@ -27,7 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -84,13 +84,15 @@ fun SetupFlow(perms: PermState, onRefresh: () -> Unit, onFinished: () -> Unit) {
     var reminder by rememberSaveable { mutableStateOf("") }
     // Ids of the groups created by this setup, so going back and tapping Next again replaces them instead of adding duplicates.
     var createdGroups by rememberSaveable { mutableStateOf("") }
+    // System Back steps back through the pages, like the arrow does.
+    androidx.activity.compose.BackHandler(enabled = page > 0) { page-- }
     val apps = groupsEncoded.split(";").flatMap { it.substringAfter("|", "").split(",") }.filter { it.isNotBlank() }
 
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (page > 0) {
                 IconButton(onClick = { page-- }) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = c.onSurfaceVariant)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = c.onSurfaceVariant)
                 }
             }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {

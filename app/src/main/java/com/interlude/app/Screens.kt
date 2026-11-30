@@ -250,7 +250,8 @@ fun DashboardScreen(
         val streakNow = DashboardModel.streakView(st, Routine.today())
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("${streakNow.current}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("day streak", fontSize = 14.sp, color = c.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
             Text("Best ${streakNow.best}", fontSize = 12.sp, color = c.onSurfaceVariant)
         }
@@ -716,7 +717,7 @@ private fun GroupDialog(group: Group?, st: AppState, startPage: Int = 0, onDismi
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Reminder", fontWeight = FontWeight.SemiBold, color = c.onSurface)
                             InfoButton(
-                                "A line you write yourself, a default one that says how long the app has been used without closing, or none. It shows for about 2 seconds before the wait at every time check. Tap it to skip."
+                                "A line you write yourself, a default one that says how long the app has been used without closing, or none. It shows for about 3 seconds before the wait at every time check. Tap it to skip."
                             )
                         }
                         Gap(4)
@@ -785,6 +786,11 @@ private fun GroupDialog(group: Group?, st: AppState, startPage: Int = 0, onDismi
                     }
                 }
 
+                // The name lives on the Apps page; say why Save is off instead of leaving it greyed out.
+                if (page == 1 && name.trim().isEmpty()) {
+                    Gap(8)
+                    Text("Name your group on the Apps page to save it.", fontSize = 14.sp, color = c.error)
+                }
                 Gap(8)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Cancel") }

@@ -131,7 +131,7 @@ private const val REMINDER_MS = 3000
 
 /**
  * The reminder the user wrote for the group: a short pause before the wait. It moves on by itself after about
- * two seconds, or sooner on a tap anywhere. A thin line empties to show the time left.
+ * three seconds, or sooner on a tap anywhere. A thin line empties to show the time left.
  */
 @Composable
 private fun ReminderStage(text: String, style: String, onDone: () -> Unit) {

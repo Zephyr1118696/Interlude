@@ -70,7 +70,7 @@ object Onboarding {
     val tour: List<TourStep> = listOf(
         TourStep("ring", 0, "ring", "This ring is your day. Filled is done, amber is adding waiting time."),
         TourStep("tasks", 0, "tab1", "Tap Tasks. Add routines that repeat, and important tasks with a start time and a deadline.", tapTab = 1),
-        TourStep("calendar", 1, "tab2", "Tap Calendar. Your deadlines show as dots on the month.", tapTab = 2),
+        TourStep("calendar", 1, "tab2", "Tap Calendar. Your deadlines show as rings on the month.", tapTab = 2),
         TourStep("apps", 2, "tab3", "Tap Apps. Each group has its own wait, limit, reminder and sleep mode.", tapTab = 3),
         TourStep("settings", 3, "tab4", "Tap Settings. Your sleep hours, look and permissions live here.", tapTab = 4),
         TourStep("done", 4, "", "You're set. You can replay this tour any time from Settings.")

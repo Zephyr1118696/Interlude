@@ -118,6 +118,9 @@ fun PrivacyDialog(onDismiss: () -> Unit, onAgree: () -> Unit = onDismiss, button
                 }
                 Spacer(Modifier.height(8.dp))
                 val canAgree = !requireScroll || scroll.value >= scroll.maxValue
+                if (!canAgree) {
+                    Text("Scroll to the end to continue.", fontSize = 14.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+                }
                 Button(onClick = onAgree, enabled = canAgree, modifier = Modifier.fillMaxWidth()) { Text(buttonLabel) }
             }
         }
