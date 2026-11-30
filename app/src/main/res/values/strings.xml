@@ -13,4 +13,10 @@
     <string name="widget_add_task">Add a task</string>
     <string name="widget_todo_description">Your unfinished tasks, with tap-to-check boxes.</string>
     <string name="widget_calendar_description">A timeline of your important tasks, from their start time (or when you added them) to their deadline.</string>
+    <string name="widget_streak_small_title">Streak</string>
+    <string name="widget_streak_small_label">day streak</string>
+    <string name="widget_streak_small_description">Your current streak and best, at a glance.</string>
+    <string name="widget_app_group_small_title">App group</string>
+    <string name="widget_app_group_small_empty">No app groups yet. Add one in Interlude.</string>
+    <string name="widget_app_group_small_description">Time used and remaining for one app group.</string>
 </resources>

@@ -1,0 +1,371 @@
+diff --git a/README.md b/README.md
+index daa407f..5b7fdca 100644
+--- a/README.md
++++ b/README.md
+@@ -17,7 +17,7 @@ Everything stays on your phone. Interlude has no account, no ads and no analytic
+   over breaks your streak and each extra open doubles the wait.
+ - **Streaks and Freeze.** A day counts at midnight. Freeze skips the pauses for a while, but it breaks your streak.
+ - **Deadlines and reminders.** Important tasks can have a deadline and a reminder with Mark done and Snooze buttons.
+-- **Calendar.** A month view with a dot on every day that has an unfinished deadline.
++- **Calendar.** A month view with a ring on every day that has a deadline.
+ - **Three home-screen widgets:** Tasks, Routines (your last 7 days, with the streak) and Deadlines (a Gantt chart).
+ - **Themes.** Five colours for everyone (Graphite, Sage, Clay, Ochre, Rose), light or dark or follow the phone.
+   Supporters also get Olive and Sand.
+diff --git a/app/src/main/java/com/interlude/app/CalendarScreen.kt b/app/src/main/java/com/interlude/app/CalendarScreen.kt
+index f37e700..4603e78 100644
+--- a/app/src/main/java/com/interlude/app/CalendarScreen.kt
++++ b/app/src/main/java/com/interlude/app/CalendarScreen.kt
+@@ -20,8 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material.icons.Icons
+-import androidx.compose.material.icons.filled.ArrowBack
+-import androidx.compose.material.icons.filled.ArrowForward
++import androidx.compose.material.icons.automirrored.filled.ArrowBack
++import androidx.compose.material.icons.automirrored.filled.ArrowForward
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+@@ -48,6 +48,7 @@ import java.time.LocalDate
+ import java.time.YearMonth
+ import java.time.ZoneId
+ import java.time.format.TextStyle
++import java.time.temporal.WeekFields
+ import java.util.Locale
+ 
+ private fun Long.toLocalDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()
+@@ -102,20 +103,22 @@ fun CalendarScreen(st: AppState) {
+             Column {
+                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                     IconButton(onClick = { month = month.minusMonths(1) }) {
+-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Previous month", tint = c.onSurfaceVariant)
++                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous month", tint = c.onSurfaceVariant)
+                     }
+                     Text(
+                         month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + month.year,
+                         fontSize = 16.sp, fontWeight = FontWeight.Medium, color = c.onSurface
+                     )
+                     IconButton(onClick = { month = month.plusMonths(1) }) {
+-                        Icon(Icons.Filled.ArrowForward, contentDescription = "Next month", tint = c.onSurfaceVariant)
++                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next month", tint = c.onSurfaceVariant)
+                     }
+                 }
+                 Gap(4)
++                // The week starts on the phone's first day of the week (Sunday, Monday, Saturday...).
++                val weekStart = remember { WeekFields.of(Locale.getDefault()).firstDayOfWeek }
+                 Row(Modifier.fillMaxWidth()) {
+                     for (d in 0..6) {
+-                        val dow = DayOfWeek.of(((DayOfWeek.SUNDAY.value - 1 + d) % 7) + 1)
++                        val dow = DayOfWeek.of(((weekStart.value - 1 + d) % 7) + 1)
+                         Text(
+                             dow.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(1),
+                             modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+@@ -125,7 +128,7 @@ fun CalendarScreen(st: AppState) {
+                 }
+                 Gap(4)
+                 val first = month.atDay(1)
+-                val leading = (first.dayOfWeek.value % 7) // Sunday-first grid
++                val leading = (first.dayOfWeek.value - weekStart.value + 7) % 7
+                 val daysInMonth = month.lengthOfMonth()
+                 val cells = leading + daysInMonth
+                 val rows = (cells + 6) / 7
+diff --git a/app/src/main/java/com/interlude/app/Components.kt b/app/src/main/java/com/interlude/app/Components.kt
+index 33643c8..c0110e2 100644
+--- a/app/src/main/java/com/interlude/app/Components.kt
++++ b/app/src/main/java/com/interlude/app/Components.kt
+@@ -87,6 +87,12 @@ import androidx.compose.ui.graphics.asImageBitmap
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.heading
++import androidx.compose.ui.semantics.selected
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.foundation.selection.toggleable
++import androidx.compose.material3.minimumInteractiveComponentSize
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.text.input.ImeAction
+ import androidx.compose.ui.text.style.TextAlign
+@@ -178,7 +184,10 @@ fun AppIcon(pkg: String, size: Dp = 36.dp) {
+ @Composable
+ fun ScreenTitle(title: String, subtitle: String = "") {
+     Column {
+-        Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
++        Text(
++            title, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground,
++            modifier = Modifier.semantics { heading() }
++        )
+         if (subtitle.isNotEmpty()) {
+             Spacer(Modifier.height(4.dp))
+             Text(subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+@@ -188,7 +197,10 @@ fun ScreenTitle(title: String, subtitle: String = "") {
+ 
+ @Composable
+ fun SectionTitle(text: String) {
+-    Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
++    Text(
++        text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant,
++        modifier = Modifier.semantics { heading() }
++    )
+ }
+ 
+ @Composable
+@@ -308,7 +320,7 @@ fun InfoButton(text: String, modifier: Modifier = Modifier) {
+     val density = LocalDensity.current
+     Box(modifier) {
+         Box(
+-            Modifier.size(36.dp).clip(CircleShape)
++            Modifier.size(48.dp).clip(CircleShape)
+                 .clickable(onClickLabel = "Show explanation", role = Role.Button) { open = !open },
+             contentAlignment = Alignment.Center
+         ) {
+@@ -432,17 +444,20 @@ data class PillColors(val fg: Color, val selFg: Color, val selBg: Color, val bor
+ @Composable
+ fun mainPillColors(): PillColors {
+     val c = MaterialTheme.colorScheme
+-    return PillColors(c.onSurfaceVariant, c.onPrimary, c.primary, c.outline)
++    return PillColors(c.onSurfaceVariant, c.onPrimary, c.primary, controlOutline())
+ }
+ 
+ @Composable
+ fun Pill(text: String, selected: Boolean, colors: PillColors, onClick: () -> Unit) {
+     val shape = RoundedCornerShape(50)
++    // The outer modifiers give a 48dp touch target and tell TalkBack which option is chosen.
+     Box(
+-        Modifier.clip(shape)
++        Modifier.minimumInteractiveComponentSize()
++            .semantics { this.selected = selected }
++            .clip(shape)
+             .background(if (selected) colors.selBg else Color.Transparent)
+             .border(1.dp, if (selected) colors.selBg else colors.border, shape)
+-            .clickable(onClick = onClick)
++            .clickable(role = Role.Button, onClick = onClick)
+             .padding(horizontal = 12.dp, vertical = 6.dp)
+     ) {
+         Text(
+@@ -480,22 +495,28 @@ fun CheckCircle(done: Boolean, ring: Color, label: String, onClick: () -> Unit)
+     val pressed by interaction.collectIsPressedAsState()
+     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.82f else 1f, androidx.compose.animation.core.tween(140), label = "pulse")
+     val bg = androidx.compose.animation.animateColorAsState(if (done) accent else Color.Transparent, androidx.compose.animation.core.tween(150), label = "checkbg")
++    // The circle stays 30dp; the toggleable box around it is 48dp so it is easy to hit, and TalkBack hears a checkbox.
++    Box(
++        Modifier.size(48.dp)
++            .toggleable(
++                value = done, interactionSource = interaction, indication = null,
++                role = Role.Checkbox, onValueChange = { onClick() }
++            )
++            .semantics { contentDescription = label },
++        contentAlignment = Alignment.Center
++    ) {
+     Box(
+         Modifier.size(30.dp).scale(scale)
+             .clip(CircleShape)
+             .background(bg.value)
+-            .border(2.dp, if (done) accent else ring, CircleShape)
+-            .clickable(
+-                interactionSource = interaction, indication = null,
+-                onClickLabel = if (done) "Mark $label not done" else "Mark $label done",
+-                role = Role.Button, onClick = onClick
+-            ),
++            .border(2.dp, if (done) accent else ring, CircleShape),
+         contentAlignment = Alignment.Center
+     ) {
+         androidx.compose.animation.AnimatedVisibility(visible = done, enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(150)), exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100))) {
+             Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+         }
+     }
++    }
+ }
+ 
+ @Composable
+@@ -517,14 +538,14 @@ fun TaskRow(
+         if (task.cat == Cat.IMPORTANT) Box(Modifier.width(4.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+         else Spacer(Modifier.width(4.dp))
+         Row(
+-            Modifier.weight(1f).padding(start = 9.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
++            Modifier.weight(1f).padding(start = 0.dp, top = 2.dp, bottom = 2.dp, end = 4.dp),
+             verticalAlignment = Alignment.CenterVertically
+         ) {
+             // A routine on a day it doesn't come up can't be ticked, and is greyed out.
+             val notToday = task.cat == Cat.ROUTINE && !Schedule.listedToday(task, now)
+             CheckCircle(task.done, colors.muted, task.name, if (notToday) ({}) else onToggle)
+-            Spacer(Modifier.width(12.dp))
+-            Column(Modifier.weight(1f)) {
++            Spacer(Modifier.width(3.dp))
++            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                 Text(
+                     task.name,
+                     fontWeight = FontWeight.Medium,
+@@ -628,7 +649,7 @@ data class FormColors(
+ @Composable
+ fun mainFormColors(): FormColors {
+     val c = MaterialTheme.colorScheme
+-    return FormColors(c.onSurface, c.onSurfaceVariant, c.outline, mainPillColors(), c.primary, c.onPrimary)
++    return FormColors(c.onSurface, c.onSurfaceVariant, controlOutline(), mainPillColors(), c.primary, c.onPrimary)
+ }
+ 
+ fun pickDateTime(ctx: Context, initial: Long, onPicked: (Long) -> Unit) {
+diff --git a/app/src/main/java/com/interlude/app/FloatingUi.kt b/app/src/main/java/com/interlude/app/FloatingUi.kt
+index 2d74a76..c8ffd99 100644
+--- a/app/src/main/java/com/interlude/app/FloatingUi.kt
++++ b/app/src/main/java/com/interlude/app/FloatingUi.kt
+@@ -131,7 +131,7 @@ private const val REMINDER_MS = 3000
+ 
+ /**
+  * The reminder the user wrote for the group: a short pause before the wait. It moves on by itself after about
+- * two seconds, or sooner on a tap anywhere. A thin line empties to show the time left.
++ * three seconds, or sooner on a tap anywhere. A thin line empties to show the time left.
+  */
+ @Composable
+ private fun ReminderStage(text: String, style: String, onDone: () -> Unit) {
+diff --git a/app/src/main/java/com/interlude/app/Legal.kt b/app/src/main/java/com/interlude/app/Legal.kt
+index cefe6f5..8ca8479 100644
+--- a/app/src/main/java/com/interlude/app/Legal.kt
++++ b/app/src/main/java/com/interlude/app/Legal.kt
+@@ -118,6 +118,9 @@ fun PrivacyDialog(onDismiss: () -> Unit, onAgree: () -> Unit = onDismiss, button
+                 }
+                 Spacer(Modifier.height(8.dp))
+                 val canAgree = !requireScroll || scroll.value >= scroll.maxValue
++                if (!canAgree) {
++                    Text("Scroll to the end to continue.", fontSize = 14.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
++                }
+                 Button(onClick = onAgree, enabled = canAgree, modifier = Modifier.fillMaxWidth()) { Text(buttonLabel) }
+             }
+         }
+diff --git a/app/src/main/java/com/interlude/app/MainActivity.kt b/app/src/main/java/com/interlude/app/MainActivity.kt
+index efbcda0..12f2dfd 100644
+--- a/app/src/main/java/com/interlude/app/MainActivity.kt
++++ b/app/src/main/java/com/interlude/app/MainActivity.kt
+@@ -2,6 +2,7 @@ package com.interlude.app
+ 
+ import android.os.Bundle
+ import androidx.activity.ComponentActivity
++import androidx.activity.compose.BackHandler
+ import androidx.activity.compose.setContent
+ import androidx.activity.enableEdgeToEdge
+ import androidx.compose.foundation.layout.Box
+@@ -91,6 +92,11 @@ fun InterludeRoot(resumeTick: Int) {
+         }
+     }
+     val targets = remember { TourTargets() }
++    // System Back: close the tour, leave the permissions page, or return to the Dashboard before leaving the app.
++    // The one registered last wins, so the tour is checked last.
++    BackHandler(enabled = st.setupDone && !showPerms && tourStep < 0 && tab != 0) { tab = 0 }
++    BackHandler(enabled = st.setupDone && showPerms) { showPerms = false }
++    BackHandler(enabled = tourStep >= 0) { tourStep = -1; Store.setTourDone(true) }
+     // Accessibility already on but no agreement yet (for example an earlier install): ask now.
+     LaunchedEffect(perms.accessibility, st.consent, showPerms) {
+         if (perms.accessibility && !st.consent && !showPerms) askConsent = true
+@@ -125,14 +131,14 @@ fun InterludeRoot(resumeTick: Int) {
+                                     modifier = Modifier.tourTarget("tab$i").padding(horizontal = 4.dp),
+                                     selected = tab == i,
+                                     onClick = { tab = i },
+-                                    icon = { Icon(icon, contentDescription = label) },
++                                    icon = { Icon(icon, contentDescription = null) }, // the label below already names it
+                                     label = {
+                                         Text(
+                                             text = label,
+                                             style = MaterialTheme.typography.labelMedium,
+                                             maxLines = 1,
+                                             softWrap = false,
+-                                            overflow = TextOverflow.Visible,
++                                            overflow = TextOverflow.Ellipsis,
+                                             textAlign = TextAlign.Center
+                                         )
+                                     },
+diff --git a/app/src/main/java/com/interlude/app/Onboarding.kt b/app/src/main/java/com/interlude/app/Onboarding.kt
+index 68138e7..3a81024 100644
+--- a/app/src/main/java/com/interlude/app/Onboarding.kt
++++ b/app/src/main/java/com/interlude/app/Onboarding.kt
+@@ -70,7 +70,7 @@ object Onboarding {
+     val tour: List<TourStep> = listOf(
+         TourStep("ring", 0, "ring", "This ring is your day. Filled is done, amber is adding waiting time."),
+         TourStep("tasks", 0, "tab1", "Tap Tasks. Add routines that repeat, and important tasks with a start time and a deadline.", tapTab = 1),
+-        TourStep("calendar", 1, "tab2", "Tap Calendar. Your deadlines show as dots on the month.", tapTab = 2),
++        TourStep("calendar", 1, "tab2", "Tap Calendar. Your deadlines show as rings on the month.", tapTab = 2),
+         TourStep("apps", 2, "tab3", "Tap Apps. Each group has its own wait, limit, reminder and sleep mode.", tapTab = 3),
+         TourStep("settings", 3, "tab4", "Tap Settings. Your sleep hours, look and permissions live here.", tapTab = 4),
+         TourStep("done", 4, "", "You're set. You can replay this tour any time from Settings.")
+diff --git a/app/src/main/java/com/interlude/app/Screens.kt b/app/src/main/java/com/interlude/app/Screens.kt
+index be441ad..2e60280 100644
+--- a/app/src/main/java/com/interlude/app/Screens.kt
++++ b/app/src/main/java/com/interlude/app/Screens.kt
+@@ -250,7 +250,8 @@ fun DashboardScreen(
+         val streakNow = DashboardModel.streakView(st, Routine.today())
+         Row(verticalAlignment = Alignment.CenterVertically) {
+             Text("${streakNow.current}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
+-            Spacer(Modifier.width(6.dp))
++            Spacer(Modifier.width(8.dp))
++            Text("day streak", fontSize = 14.sp, color = c.onSurfaceVariant)
+             Spacer(Modifier.weight(1f))
+             Text("Best ${streakNow.best}", fontSize = 12.sp, color = c.onSurfaceVariant)
+         }
+@@ -716,7 +717,7 @@ private fun GroupDialog(group: Group?, st: AppState, startPage: Int = 0, onDismi
+                         Row(verticalAlignment = Alignment.CenterVertically) {
+                             Text("Reminder", fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                             InfoButton(
+-                                "A line you write yourself, a default one that says how long the app has been used without closing, or none. It shows for about 2 seconds before the wait at every time check. Tap it to skip."
++                                "A line you write yourself, a default one that says how long the app has been used without closing, or none. It shows for about 3 seconds before the wait at every time check. Tap it to skip."
+                             )
+                         }
+                         Gap(4)
+@@ -785,6 +786,11 @@ private fun GroupDialog(group: Group?, st: AppState, startPage: Int = 0, onDismi
+                     }
+                 }
+ 
++                // The name lives on the Apps page; say why Save is off instead of leaving it greyed out.
++                if (page == 1 && name.trim().isEmpty()) {
++                    Gap(8)
++                    Text("Name your group on the Apps page to save it.", fontSize = 14.sp, color = c.error)
++                }
+                 Gap(8)
+                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                     TextButton(onClick = onDismiss) { Text("Cancel") }
+diff --git a/app/src/main/java/com/interlude/app/SetupFlow.kt b/app/src/main/java/com/interlude/app/SetupFlow.kt
+index 5f2d229..936a892 100644
+--- a/app/src/main/java/com/interlude/app/SetupFlow.kt
++++ b/app/src/main/java/com/interlude/app/SetupFlow.kt
+@@ -27,7 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material.icons.Icons
+-import androidx.compose.material.icons.filled.ArrowBack
++import androidx.compose.material.icons.automirrored.filled.ArrowBack
+ import androidx.compose.material.icons.filled.Close
+ import androidx.compose.material3.Button
+ import androidx.compose.material3.Icon
+@@ -84,13 +84,15 @@ fun SetupFlow(perms: PermState, onRefresh: () -> Unit, onFinished: () -> Unit) {
+     var reminder by rememberSaveable { mutableStateOf("") }
+     // Ids of the groups created by this setup, so going back and tapping Next again replaces them instead of adding duplicates.
+     var createdGroups by rememberSaveable { mutableStateOf("") }
++    // System Back steps back through the pages, like the arrow does.
++    androidx.activity.compose.BackHandler(enabled = page > 0) { page-- }
+     val apps = groupsEncoded.split(";").flatMap { it.substringAfter("|", "").split(",") }.filter { it.isNotBlank() }
+ 
+     Column(Modifier.fillMaxSize().systemBarsPadding()) {
+         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+             if (page > 0) {
+                 IconButton(onClick = { page-- }) {
+-                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = c.onSurfaceVariant)
++                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = c.onSurfaceVariant)
+                 }
+             }
+             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+diff --git a/app/src/main/java/com/interlude/app/Theme.kt b/app/src/main/java/com/interlude/app/Theme.kt
+index 73aea55..1aa603f 100644
+--- a/app/src/main/java/com/interlude/app/Theme.kt
++++ b/app/src/main/java/com/interlude/app/Theme.kt
+@@ -113,6 +113,13 @@ fun tone(kind: String, dark: Boolean): Tone = when (kind) {
+     else -> if (dark) Tone(Color(0xFF2A2A27), Color(0xFFB4B3AC)) else Tone(Color(0xFFE8E7E1), Color(0xFF55544E))
+ }
+ 
++/**
++ * Border for things you tap or type into (unselected pills, text fields). The decorative hairline
++ * [outline] is only about 2:1 on the page, which is too faint to find a control by; this is about 3.5:1.
++ */
++@Composable
++fun controlOutline(): Color = if (isDarkColors()) Color(0xFF6E6D66) else Color(0xFF8C8678)
++
+ /** Ink on an accent: only rings and strokes use it, so 3:1 is the target. */
+ internal fun onAccent(accent: Color, dark: Boolean): Color =
+     if (accent.luminance() < 0.4f) Color.White else if (dark) Color(0xFF131312) else Color(0xFF1D1D1B)

@@ -18,7 +18,7 @@ Everything stays on your phone. Interlude has no account, no ads and no analytic
 - **Streaks and Freeze.** A day counts at midnight. Freeze skips the pauses for a while, but it breaks your streak.
 - **Deadlines and reminders.** Important tasks can have a deadline and a reminder with Mark done and Snooze buttons.
 - **Calendar.** A month view with a ring on every day that has a deadline.
-- **Three home-screen widgets:** Tasks, Routines (your last 7 days, with the streak) and Deadlines (a Gantt chart).
+- **Five home-screen widgets:** Tasks, Routines (your last 7 days, with the streak), Deadlines (a Gantt chart), plus small 2x2 Streak and App Group widgets.
 - **Themes.** Five colours for everyone (Graphite, Sage, Clay, Ochre, Rose), light or dark or follow the phone.
   Supporters also get Olive and Sand.
 - **Fonts.** Eight bundled fonts, applied to the whole app and the pause window.
@@ -67,6 +67,8 @@ Long-press your home screen, choose **Widgets > Interlude**.
 - **Tasks:** every unfinished task. Tap the circle to check one off. Tap + to open the app and add one.
 - **Routines:** one row per routine task over the last 7 days, with your streak. Tap the last circle in a row to tick that task for today.
 - **Deadlines (Gantt chart):** one row per important task with a deadline.
+- **Streak (small, 2x2):** your current streak and best, with a flame.
+- **App group (small, 2x2):** time used and remaining for one app group.
   - The bar runs from when you added the task to its deadline.
   - The solid part is the time already used. The faded part is the time left.
   - The vertical line is now. The chart starts at midnight today.
@@ -74,7 +76,7 @@ Long-press your home screen, choose **Widgets > Interlude**.
   - Make the widget taller to see more rows, or wider to see more days. Extra tasks collapse into "+N more".
   - Tasks added before 1.5 have no start time, so they show a 1-day bar ending at their deadline.
 
-All three widgets follow your light or dark setting and update whenever a task changes. Android also refreshes
+All widgets follow your light or dark setting and update whenever a task changes. Android also refreshes
 them about every 30 minutes. Widgets use the phone's own font, and the Deadlines chart uses Inter, because
 Android does not let widgets use a custom font.
 
@@ -135,6 +137,8 @@ Kotlin and Jetpack Compose, `minSdk 29`. Publishing to Google Play needs `compil
 - `TodoWidgetProvider.kt`, `TodoRemoteViewsService.kt`: the Tasks widget
 - `RoutineWidgetProvider.kt`, `RoutineRemoteViewsService.kt`: the Routines widget
 - `CalendarWidgetProvider.kt`, `GanttRenderer.kt`: the Deadlines Gantt widget
+- `StreakSmallWidgetProvider.kt`: the small Streak widget (2x2)
+- `AppGroupSmallWidgetProvider.kt`: the small App Group widget (2x2)
 - `WidgetTheme.kt`: widget colours
 - `Support.kt`, `Billing.kt`, `Legal.kt`: Supporter options and the in-app policies
 

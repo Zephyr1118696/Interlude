@@ -101,6 +101,8 @@ object Store {
             TodoWidgetProvider.updateAll(ctx)
             CalendarWidgetProvider.updateAll(ctx)
             RoutineWidgetProvider.updateAll(ctx)
+            StreakSmallWidgetProvider.updateAll(ctx)
+            AppGroupSmallWidgetProvider.updateAll(ctx)
         } catch (e: Exception) {
             // widgets are optional; never let this break the app
         }
@@ -283,6 +285,7 @@ object Store {
                 nextId = s.nextId + 1
             )
         }
+        pokeWidgets()
         return id
     }
 
@@ -299,14 +302,17 @@ object Store {
                 ) else it
             })
         }
+        pokeWidgets()
     }
 
     fun deleteGroup(id: Long) {
         change { s -> s.copy(groups = s.groups.filter { it.id != id }) }
+        pokeWidgets()
     }
 
     fun setLimit(id: Long, limitMin: Int?) {
         change { s -> s.copy(groups = s.groups.map { if (it.id == id) it.copy(limitMin = limitMin) else it }) }
+        pokeWidgets()
     }
 
     /** Called once a second while you use a guarded app. Saved to disk by [flush]. */
@@ -318,10 +324,12 @@ object Store {
 
     fun setUsed(id: Long, sec: Long) {
         change { s -> s.copy(groups = s.groups.map { if (it.id == id) it.copy(usedSec = sec) else it }) }
+        pokeWidgets()
     }
 
     fun markOver(id: Long) {
         change { s -> s.copy(groups = s.groups.map { if (it.id == id) it.copy(overOpens = it.overOpens + 1) else it }) }
+        pokeWidgets()
     }
 
     /* ---------- Streak, freeze, counters ---------- */

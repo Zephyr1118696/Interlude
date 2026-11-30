@@ -140,5 +140,33 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_calendar_info" />
         </receiver>
+
+        <!-- Home-screen widget: small streak (2x2) -->
+        <receiver
+            android:name=".StreakSmallWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.interlude.app.widget.STREAK_SMALL_REFRESH" />
+                <action android:name="com.interlude.app.widget.STREAK_SMALL_MIDNIGHT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_streak_small_info" />
+        </receiver>
+
+        <!-- Home-screen widget: small app group (2x2) -->
+        <receiver
+            android:name=".AppGroupSmallWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.interlude.app.widget.APP_GROUP_SMALL_REFRESH" />
+                <action android:name="com.interlude.app.widget.APP_GROUP_SMALL_MIDNIGHT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_app_group_small_info" />
+        </receiver>
     </application>
 </manifest>

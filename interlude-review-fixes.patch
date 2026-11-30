@@ -1,0 +1,927 @@
+diff --git a/.github/workflows/build.yml b/.github/workflows/build.yml
+index b708b08..608144b 100644
+--- a/.github/workflows/build.yml
++++ b/.github/workflows/build.yml
+@@ -16,7 +16,7 @@ jobs:
+           distribution: temurin
+           java-version: 17
+       - uses: android-actions/setup-android@v3
+-      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
++      - run: chmod +x gradlew && ./gradlew testDebugUnitTest assembleDebug --no-daemon
+       - uses: actions/upload-artifact@v4
+         with:
+           name: interlude-debug-apk
+diff --git a/.gitignore b/.gitignore
+index d1fa75c..8b30d7b 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -8,3 +8,5 @@
+ /captures/
+ .externalNativeBuild/
+ .cxx/
++# Generated analysis output, not app source
++/graphify-out/
+diff --git a/PLAY_STORE.md b/PLAY_STORE.md
+index 218eb56..6505136 100644
+--- a/PLAY_STORE.md
++++ b/PLAY_STORE.md
+@@ -11,17 +11,17 @@ in the same spirit and check Google's help text.
+       least the Internal testing track.
+ - [ ] **Add license testers.** Play Console > Setup > License testing, add your own Google account and any
+       testers' accounts, so test purchases don't charge real money.
+-- [ ] Confirm `SHOW_DONATE_LINK = false` in `Support.kt` before building for Play. It's `true` by default
+-      for the direct-APK build.
++- [ ] Build the Play version with `./gradlew bundleRelease -PplayBuild=true`. That turns on in-app tips and turns off
++      the donation link. A normal build (no flag) is the direct-APK version.
+ - [ ] I could not download or compile-check `Billing.kt` in this environment, since Google's Maven repository
+       was not reachable. Build it in Android Studio first and send me any red errors.
+ - [ ] New home-screen widgets (Tasks, Routines, Deadlines) don't need extra Play Store setup, but you can mention them
+       in the store description ("includes home-screen widgets").
+ 
+ ## 0. Before you start (version 1.2 additions)
+-- [ ] In `Support.kt` set `SHOW_DONATE_LINK = false` for the Play build. Google has rules about outside payment
+-      links, so the Play version gets in-app tips through Google Play Billing in a later version instead.
+-      The direct-APK version keeps it `true` with your `DONATE_URL` filled in.
++- [ ] Build for Play with `-PplayBuild=true` (see above). Google has rules about outside payment
++      links, so the Play version gets in-app tips through Google Play Billing instead.
++      The direct-APK version keeps the donation link; fill in `DONATE_URL` in `Support.kt`.
+ - [ ] **Foreground service declaration.** Version 1.2 asks for a quiet "guarding" notification and, where the phone
+       allows, runs as a foreground service (type: special use). In Play Console open **Policy > App content >
+       Foreground service permissions** and describe it: "Keeps the app-guard running so it can notice when the user
+@@ -33,8 +33,9 @@ in the same spirit and check Google's help text.
+ - [ ] Replace `CONTACT_EMAIL` in `Legal.kt` with your real email.
+ - [ ] Put your email and date into `PRIVACY_POLICY.md`, then host it (see section 5).
+ - [ ] Raise the target Android version to 36 (see README, "Target API 36"). Google Play refuses new apps below that.
+-- [ ] In Android Studio open **Merged Manifest** (AndroidManifest.xml > bottom tab) and confirm there is no
+-      `INTERNET` permission. The policy and disclosure say the app has none.
++- [ ] In Android Studio open **Merged Manifest** (AndroidManifest.xml > bottom tab). The Play Billing library adds
++      `INTERNET` and `ACCESS_NETWORK_STATE`; that is expected, and the policy and disclosure now say so.
++      Declare it in Play Console's Data safety form (no data collected or shared by Interlude).
+ 
+ ## 1. Accounts and testing rules
+ 1. Sign up at play.google.com/console ($25 once, identity check with a government ID).
+diff --git a/PRIVACY_POLICY.md b/PRIVACY_POLICY.md
+index a1531d1..4be7cf1 100644
+--- a/PRIVACY_POLICY.md
++++ b/PRIVACY_POLICY.md
+@@ -1,9 +1,9 @@
+ # Interlude privacy policy
+ 
+-_Last updated: [DATE]_
++_Last updated: 29 November 2026_
+ 
+ **Summary.** Interlude is a screen-time tool. Everything it stores stays on your phone. It has no
+-accounts, no ads and no analytics, and it does not ask for internet access, so it cannot send your data anywhere.
++accounts, no ads and no analytics, and it does not send your data anywhere. The Play Store version uses Google Play Billing for optional tips, which needs network access; Interlude sends no personal data through it.
+ 
+ ## What Interlude stores on your phone
+ Your tasks and their deadlines, the app groups you create (which apps are in them and their daily
+diff --git a/README.md b/README.md
+index 44af9ae..daa407f 100644
+--- a/README.md
++++ b/README.md
+@@ -6,7 +6,7 @@ Interlude is an app blocker that slows you down instead of locking you out. When
+ chosen to guard, a floating card appears with a countdown, your tasks and your time left for the day.
+ Get your tasks done and the wait gets shorter.
+ 
+-Everything stays on your phone. Interlude has no account, no ads, no analytics and no internet permission.
++Everything stays on your phone. Interlude has no account, no ads and no analytics, and your data never leaves the phone. The only network use is Google Play Billing, in the Play Store build, for optional tips.
+ 
+ ## Features
+ 
+@@ -98,7 +98,7 @@ Handwriting fonts look a little smaller than Inter at the same size.
+ ## Privacy
+ 
+ - Your tasks, groups, usage, streak and settings are stored only on your phone.
+-- Interlude has no internet permission, so it cannot send your data anywhere.
++- Interlude has no accounts, no ads and no analytics, and it sends none of your data anywhere. The Play Store build includes Google Play Billing for optional tips, which is why Android lists network access for it.
+ - Accessibility is used only to see which app is in front. It does not read the screen, what you type, or
+   your messages and passwords.
+ - The full policy is inside the app (Settings > Privacy) and in `PRIVACY_POLICY.md`.
+@@ -117,7 +117,7 @@ Handwriting fonts look a little smaller than Inter at the same size.
+ 
+ 1. Install Android Studio: https://developer.android.com/studio
+ 2. Choose **File > Open** and pick the `Interlude` folder. Let Gradle sync finish. It may ask you to install
+-   Android SDK 34.
++   Android SDK 36.
+ 3. Turn on USB debugging on your phone and press **Run**. Or use **Build > Build APK(s)** and copy
+    `app/build/outputs/apk/debug/app-debug.apk` to your phone.
+ 
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index d06cbbc..120c63a 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -12,7 +12,10 @@ android {
+         minSdk = 29
+         targetSdk = 36
+         versionCode = 5
+-        versionName = "1.5"
++        versionName = "1.0"
++        // Build for Google Play (in-app tips instead of a donation link): ./gradlew bundleRelease -PplayBuild=true
++        val playBuild = (project.findProperty("playBuild") ?: "false").toString().toBoolean()
++        buildConfigField("boolean", "PLAY_BUILD", playBuild.toString())
+     }
+ 
+     buildTypes {
+@@ -30,6 +33,7 @@ android {
+     }
+     buildFeatures {
+         compose = true
++        buildConfig = true
+     }
+     composeOptions {
+         kotlinCompilerExtensionVersion = "1.5.14"
+@@ -60,4 +64,6 @@ dependencies {
+     implementation("com.android.billingclient:billing-ktx:7.1.1")
+ 
+     testImplementation("junit:junit:4.13.2")
++    // The Android JSON classes are stubs in plain unit tests, so use the real ones for save-loading tests.
++    testImplementation("org.json:json:20240303")
+ }
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index c501d19..dc80ccf 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -134,6 +134,7 @@
+             <intent-filter>
+                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                 <action android:name="com.interlude.app.widget.CAL_REFRESH" />
++                <action android:name="com.interlude.app.widget.CAL_MIDNIGHT" />
+             </intent-filter>
+             <meta-data
+                 android:name="android.appwidget.provider"
+diff --git a/app/src/main/java/com/interlude/app/Billing.kt b/app/src/main/java/com/interlude/app/Billing.kt
+index b96e04c..f0fff40 100644
+--- a/app/src/main/java/com/interlude/app/Billing.kt
++++ b/app/src/main/java/com/interlude/app/Billing.kt
+@@ -115,19 +115,17 @@ object Billing {
+     private fun handlePurchase(purchase: Purchase) {
+         val c = client ?: return
+         if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) return
++        // Grant and save the perks first. If the app dies after Play consumes the tip, the user keeps what they paid for.
++        Store.setSupporter(true)
+         if (!purchase.isAcknowledged) {
+             c.acknowledgePurchase(
+                 AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchase.purchaseToken).build()
+             ) { }
+         }
+-        // Consume it so the same tip can be bought again later, and unlock the supporter perks.
++        // Consume it so the same tip can be bought again later. A failed consume is retried by restorePending().
+         c.consumeAsync(
+             ConsumeParams.newBuilder().setPurchaseToken(purchase.purchaseToken).build()
+-        ) { result, _ ->
+-            if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+-                Store.setSupporter(true)
+-            }
+-        }
++        ) { _, _ -> }
+     }
+ 
+     fun end() {
+diff --git a/app/src/main/java/com/interlude/app/CalendarWidgetProvider.kt b/app/src/main/java/com/interlude/app/CalendarWidgetProvider.kt
+index cf67da1..07c05b5 100644
+--- a/app/src/main/java/com/interlude/app/CalendarWidgetProvider.kt
++++ b/app/src/main/java/com/interlude/app/CalendarWidgetProvider.kt
+@@ -1,5 +1,6 @@
+ package com.interlude.app
+ 
++import android.app.AlarmManager
+ import android.app.PendingIntent
+ import android.appwidget.AppWidgetManager
+ import android.appwidget.AppWidgetProvider
+@@ -10,6 +11,8 @@ import android.content.res.Configuration
+ import android.os.Bundle
+ import android.view.View
+ import android.widget.RemoteViews
++import java.time.LocalDate
++import java.time.ZoneId
+ 
+ /**
+  * Home-screen widget: a Gantt chart of upcoming deadlines from important tasks. Read-only, opens the app on tap.
+@@ -19,6 +22,35 @@ class CalendarWidgetProvider : AppWidgetProvider() {
+ 
+     companion object {
+         const val ACTION_REFRESH = "com.interlude.app.widget.CAL_REFRESH"
++        const val ACTION_MIDNIGHT = "com.interlude.app.widget.CAL_MIDNIGHT"
++
++        private fun midnightIntent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
++            ctx, 14,
++            Intent(ctx, CalendarWidgetProvider::class.java).setAction(ACTION_MIDNIGHT),
++            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
++        )
++
++        /**
++         * Wakes the widget just after midnight so the deadline chart starts from today even if nobody opens the app.
++         * Not an exact alarm (no special permission), so it may run a few minutes late.
++         */
++        fun scheduleMidnight(ctx: Context) {
++            try {
++                val next = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + 30_000L
++                ctx.getSystemService(AlarmManager::class.java)
++                    .setAndAllowWhileIdle(AlarmManager.RTC, next, midnightIntent(ctx))
++            } catch (e: Exception) {
++                // Best effort. Tapping refresh or opening the app still moves the chart.
++            }
++        }
++
++        private fun cancelMidnight(ctx: Context) {
++            try {
++                ctx.getSystemService(AlarmManager::class.java).cancel(midnightIntent(ctx))
++            } catch (e: Exception) {
++                // nothing to cancel
++            }
++        }
+ 
+         /** Space the chart cannot use: the widget's own padding and the title row, in dp. */
+         private const val PAD_W = 24f
+@@ -97,9 +129,18 @@ class CalendarWidgetProvider : AppWidgetProvider() {
+         }
+     }
+ 
++    override fun onEnabled(ctx: Context) {
++        scheduleMidnight(ctx)
++    }
++
++    override fun onDisabled(ctx: Context) {
++        cancelMidnight(ctx)
++    }
++
+     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
+         Store.init(ctx); Store.ensureDay()
+         ids.forEach { updateOne(ctx, mgr, it) }
++        scheduleMidnight(ctx)
+     }
+ 
+     /** The user resized the widget: redraw the chart at the new size. */
+@@ -111,6 +152,12 @@ class CalendarWidgetProvider : AppWidgetProvider() {
+     override fun onReceive(ctx: Context, intent: Intent) {
+         super.onReceive(ctx, intent)
+         Store.init(ctx); Store.ensureDay()
+-        if (intent.action == ACTION_REFRESH) updateAll(ctx)
++        when (intent.action) {
++            ACTION_REFRESH -> updateAll(ctx)
++            ACTION_MIDNIGHT -> {
++                updateAll(ctx)
++                scheduleMidnight(ctx)
++            }
++        }
+     }
+ }
+diff --git a/app/src/main/java/com/interlude/app/DashboardModel.kt b/app/src/main/java/com/interlude/app/DashboardModel.kt
+index b0502f5..a710c36 100644
+--- a/app/src/main/java/com/interlude/app/DashboardModel.kt
++++ b/app/src/main/java/com/interlude/app/DashboardModel.kt
+@@ -60,6 +60,18 @@ object DashboardModel {
+     fun closedShare(pauses: Int, closed: Int): Float =
+         if (pauses <= 0) 0f else (closed.toFloat() / pauses.toFloat()).coerceIn(0f, 1f)
+ 
++    class StreakView(val current: Int, val best: Int)
++
++    /**
++     * The streak number the Dashboard shows. Same rule as the Routines widget: days in a row with every routine done.
++     * With no routines to count, it falls back to the days-without-breaking counter.
++     */
++    fun streakView(st: AppState, today: Long): StreakView {
++        if (st.tasks.none { Routine.tracked(it) }) return StreakView(st.streak.current, st.streak.best)
++        val now = Routine.streak(st.tasks, today, st.routineSince)
++        return StreakView(now, maxOf(st.routineBest, now))
++    }
++
+     enum class Day { OK, MISSED, UNKNOWN, TODAY_ON_TRACK, TODAY_BROKEN }
+ 
+     class DaySlot(val label: String, val state: Day)
+diff --git a/app/src/main/java/com/interlude/app/Data.kt b/app/src/main/java/com/interlude/app/Data.kt
+index d3ea958..1f597e4 100644
+--- a/app/src/main/java/com/interlude/app/Data.kt
++++ b/app/src/main/java/com/interlude/app/Data.kt
+@@ -264,7 +264,8 @@ fun stateToJson(s: AppState): JSONObject = JSONObject().apply {
+     put("tourDone", s.tourDone)
+ }
+ 
+-fun stateFromJson(o: JSONObject): AppState {
++/** [onDropped] is told how many single tasks or groups could not be read and were left out. */
++fun stateFromJson(o: JSONObject, onDropped: (Int) -> Unit = {}): AppState {
+     val ta = o.optJSONArray("tasks") ?: JSONArray()
+     val ga = o.optJSONArray("groups") ?: JSONArray()
+     val so = o.optJSONObject("settings") ?: JSONObject()
+@@ -287,9 +288,17 @@ fun stateFromJson(o: JSONObject): AppState {
+         sleepNights = so.optInt("sleepNights", d.sleepNights),
+         sleepWaitSec = so.optInt("sleepWaitSec", d.sleepWaitSec)
+     )
++    var dropped = 0
++    val tasks = (0 until ta.length()).mapNotNull {
++        runCatching { taskFromJson(ta.getJSONObject(it)) }.getOrNull().also { t -> if (t == null) dropped++ }
++    }
++    val groups = (0 until ga.length()).mapNotNull {
++        runCatching { groupFromJson(ga.getJSONObject(it), settings) }.getOrNull().also { g -> if (g == null) dropped++ }
++    }
++    if (dropped > 0) onDropped(dropped)
+     return AppState(
+-        tasks = (0 until ta.length()).mapNotNull { runCatching { taskFromJson(ta.getJSONObject(it)) }.getOrNull() },
+-        groups = (0 until ga.length()).mapNotNull { runCatching { groupFromJson(ga.getJSONObject(it), settings) }.getOrNull() },
++        tasks = tasks,
++        groups = groups,
+         settings = settings,
+         streak = Streak(
+             current = sk.optInt("current", 0),
+diff --git a/app/src/main/java/com/interlude/app/DayRoll.kt b/app/src/main/java/com/interlude/app/DayRoll.kt
+new file mode 100644
+index 0000000..36079e3
+--- /dev/null
++++ b/app/src/main/java/com/interlude/app/DayRoll.kt
+@@ -0,0 +1,50 @@
++package com.interlude.app
++
++import java.time.LocalDate
++import java.time.ZoneId
++import java.time.format.TextStyle
++import java.util.Locale
++
++/**
++ * The midnight rollover as a pure function, so it can be tested without a phone.
++ * Each skipped day is judged on its own: a day is broken if the streak was broken on it
++ * ([Streak.brokenToday], which only describes the first day), or if a freeze was still running when it began.
++ */
++object DayRoll {
++    class Result(val streak: Streak, val tasks: List<Task>, val groups: List<Group>)
++
++    fun roll(
++        s: AppState,
++        from: LocalDate,
++        today: LocalDate,
++        zone: ZoneId = ZoneId.systemDefault(),
++        locale: Locale = Locale.getDefault()
++    ): Result {
++        var streak = s.streak
++        var tasks = s.tasks
++        var groups = s.groups
++        val hist = streak.history.toMutableList()
++        var d = from
++        var guard = 0
++        while (d.isBefore(today) && guard++ < Routine.KEEP.toInt()) {
++            val frozen = s.freezeUntil > d.atStartOfDay(zone).toInstant().toEpochMilli()
++            val ok = !streak.brokenToday && !frozen
++            hist.add(DayRec(d.dayOfWeek.getDisplayName(TextStyle.SHORT, locale), ok))
++            var current = streak.current
++            var best = streak.best
++            if (ok) {
++                current += 1
++                best = maxOf(best, current)
++            } else {
++                current = 0
++            }
++            // brokenToday only describes the first day, so it is cleared once that day is recorded.
++            streak = streak.copy(current = current, best = best, brokenToday = false, reason = "")
++            groups = groups.map { it.copy(usedSec = 0L, overOpens = 0) }
++            // Repeating routines start fresh each day. One that doesn't repeat stays in the list, marked done.
++            tasks = tasks.map { if (it.cat == Cat.ROUTINE && it.repeatMask != Schedule.ONCE) it.copy(done = false, doneDay = null) else it }
++            d = d.plusDays(1)
++        }
++        return Result(streak.copy(history = hist.takeLast(7)), tasks, groups)
++    }
++}
+diff --git a/app/src/main/java/com/interlude/app/Fonts.kt b/app/src/main/java/com/interlude/app/Fonts.kt
+index dfcf04a..e8d61d3 100644
+--- a/app/src/main/java/com/interlude/app/Fonts.kt
++++ b/app/src/main/java/com/interlude/app/Fonts.kt
+@@ -11,7 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
+ 
+ /**
+  * The fonts you can pick in Settings > Font. All of them are bundled in res/font, because Interlude
+- * has no internet permission and cannot download anything. All are free under the SIL Open Font License;
++ * never downloads anything. All are free under the SIL Open Font License;
+  * the license texts are in the FONT_LICENSES folder and INTER_LICENSE.txt. Keep them in the project.
+  *
+  * To add a font: put the .ttf in res/font (lowercase letters, digits and underscores only), then add one
+diff --git a/app/src/main/java/com/interlude/app/Gantt.kt b/app/src/main/java/com/interlude/app/Gantt.kt
+index 5906605..e333758 100644
+--- a/app/src/main/java/com/interlude/app/Gantt.kt
++++ b/app/src/main/java/com/interlude/app/Gantt.kt
+@@ -1,5 +1,9 @@
+ package com.interlude.app
+ 
++import java.time.Instant
++import java.time.ZoneId
++import java.time.temporal.ChronoUnit
++
+ /**
+  * The rules behind the Deadlines Gantt chart, kept free of drawing code so they can be unit-tested.
+  * [GanttRenderer] turns these decisions into pixels.
+@@ -51,7 +55,14 @@ object Gantt {
+     fun lastMoment(shown: List<Task>, fallback: Long): Long =
+         shown.maxOfOrNull { it.due ?: it.startBy ?: fallback } ?: fallback
+ 
+-    /** How many days the chart spans, counting from midnight today ([dayStart]). */
+-    fun days(lastMs: Long, dayStart: Long): Int =
+-        (((lastMs - dayStart) / DAY_MS).toInt() + 1).coerceIn(MIN_DAYS, MAX_DAYS)
++    /**
++     * How many days the chart spans, counting from midnight today ([dayStart]).
++     * Counted in calendar days, not 24-hour blocks, so a daylight-saving day of 23 or 25 hours is still one day.
++     */
++    fun days(lastMs: Long, dayStart: Long, zone: ZoneId = ZoneId.systemDefault()): Int {
++        val first = Instant.ofEpochMilli(dayStart).atZone(zone).toLocalDate()
++        val last = Instant.ofEpochMilli(lastMs).atZone(zone).toLocalDate()
++        val span = ChronoUnit.DAYS.between(first, last).coerceIn(0L, MAX_DAYS.toLong())
++        return (span.toInt() + 1).coerceIn(MIN_DAYS, MAX_DAYS)
++    }
+ }
+diff --git a/app/src/main/java/com/interlude/app/GuardService.kt b/app/src/main/java/com/interlude/app/GuardService.kt
+index faae650..360534a 100644
+--- a/app/src/main/java/com/interlude/app/GuardService.kt
++++ b/app/src/main/java/com/interlude/app/GuardService.kt
+@@ -40,6 +40,12 @@ class GuardService : AccessibilityService() {
+         const val EXTRA_GROUP = "group"
+         const val EXTRA_MULT = "mult"
+         const val EXTRA_SINCE = "since"
++
++        /** Where the running session is kept, so a killed service can pick it up again. */
++        private const val SESSION_PREFS = "interlude_session"
++
++        /** A saved session older than this is not trusted: the user has probably left the app. */
++        private const val RESUME_WINDOW_MS = 60_000L
+     }
+ 
+     private class Session(
+@@ -104,15 +110,62 @@ class GuardService : AccessibilityService() {
+             Guardian.clearAlert(this)
+             applyKeepAlive()
+             Guardian.scheduleWatchdog(this)
++            resumeSavedSession()
+         } catch (e: Exception) {
+             Log.e(TAG, "setup failed", e)
+         }
+     }
+ 
++    /** Keeps the running session on disk (or clears it when there is none, or it is waiting on the floating window). */
++    private fun saveSession() {
++        val s = session
++        val e = getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE).edit()
++        if (s == null || s.paused) {
++            e.clear()
++        } else {
++            e.putString("pkg", s.pkg).putLong("group", s.groupId).putBoolean("free", s.free)
++                .putInt("mult", s.mult).putBoolean("enforce", s.enforce).putInt("since", s.sinceCheck)
++                .putLong("at", System.currentTimeMillis())
++        }
++        e.apply()
++    }
++
++    /**
++     * After Android restarts the service while a guarded app was open, carry on counting that session.
++     * No screen content is read: the app is only trusted for a short time, and the next window change ends it as usual.
++     */
++    private fun resumeSavedSession() {
++        val p = getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE)
++        val pkg = p.getString("pkg", null) ?: return
++        val at = p.getLong("at", 0L)
++        val groupId = p.getLong("group", 0L)
++        val free = p.getBoolean("free", false)
++        val mult = p.getInt("mult", 1)
++        val enforce = p.getBoolean("enforce", false)
++        val since = p.getInt("since", 0)
++        p.edit().clear().apply()
++        if (session != null || !Store.state.value.consent) return
++        if (System.currentTimeMillis() - at > RESUME_WINDOW_MS) return
++        if (Store.groupById(groupId) == null) return
++        val s = Session(pkg, groupId, free, mult, enforce)
++        s.sinceCheck = since
++        lastPkg = pkg
++        session = s
++        ticks = 0
++        handler.postDelayed(ticker, 1000)
++    }
++
+     override fun onInterrupt() {}
+ 
+     override fun onDestroy() {
+         handler.removeCallbacks(ticker)
++        try {
++            // Don't lose the last few seconds of use, and remember the session for the restart.
++            Store.flush()
++            saveSession()
++        } catch (e: Exception) {
++            Log.e(TAG, "stop save failed", e)
++        }
+         if (instance === this) instance = null
+         try {
+             Guardian.check(applicationContext)
+@@ -330,6 +383,7 @@ class GuardService : AccessibilityService() {
+         s.sinceCheck = resumeSec
+         session = s
+         ticks = 0
++        saveSession()
+         handler.postDelayed(ticker, 1000)
+     }
+ 
+@@ -344,6 +398,7 @@ class GuardService : AccessibilityService() {
+             if (s.paused) clk.unlocked = false
+         }
+         session = null
++        saveSession()
+         Store.flush()
+     }
+ 
+@@ -381,7 +436,7 @@ class GuardService : AccessibilityService() {
+         Store.addUsage(g.id, if (sleepApplies(g, s.pkg, Sleep.Mode.DOUBLE)) 2L else 1L)
+         s.sinceCheck += 1
+         ticks += 1
+-        if (ticks % 10 == 0) Store.flush()
++        if (ticks % 10 == 0) { Store.flush(); saveSession() }
+ 
+         val now = Store.groupById(s.groupId) ?: return
+         val limit = now.limitSec
+diff --git a/app/src/main/java/com/interlude/app/Legal.kt b/app/src/main/java/com/interlude/app/Legal.kt
+index 4780fcd..cefe6f5 100644
+--- a/app/src/main/java/com/interlude/app/Legal.kt
++++ b/app/src/main/java/com/interlude/app/Legal.kt
+@@ -44,12 +44,12 @@ val DisclosureParagraphs: List<Pair<String, String>> = listOf(
+     "What it uses" to "Interlude uses Android's Accessibility service for one thing: to notice when you open an app you chose to guard.",
+     "What it can see" to "Only the name of the app that is on screen. It does not read what is on your screen, what you type, your messages or your passwords.",
+     "How it is used" to "To show the pause window and to count how long you spend in the apps in your groups.",
+-    "Where it goes" to "Nowhere. It stays on your phone. Interlude has no internet permission and shares nothing.",
++    "Where it goes" to "Nowhere. It stays on your phone. Interlude has no accounts or analytics and shares nothing. The only network use is Google Play for optional tips.",
+     "Your choice" to "You can turn it off any time in Android's Accessibility settings, or tap Withdraw consent in Interlude's Settings."
+ )
+ 
+ val PrivacySections: List<Pair<String, String>> = listOf(
+-    "Summary" to "Interlude is a screen-time tool. Everything it stores stays on your phone. It has no accounts, no ads, no analytics, and it does not ask for internet access, so it cannot send your data anywhere.",
++    "Summary" to "Interlude is a screen-time tool. Everything it stores stays on your phone. It has no accounts, no ads and no analytics, and it does not send your data anywhere. The Play Store version uses Google Play Billing for optional tips, which needs network access; Interlude sends no personal data through it.",
+     "What Interlude stores on your phone" to "Your tasks and their deadlines, the app groups you create (which apps are in them and their daily limits), how much time you spent in each group today, your streak, and your settings. This data is used only to run the app.",
+     "Accessibility service" to "Interlude uses Android's Accessibility service only to detect which app is in front of your screen, so it can show its pause window and count your time in the apps you chose to guard. It does not read the content of your screen, what you type, your messages or your passwords. You must agree to this inside the app before it starts, and you can withdraw at any time in Settings or in Android's Accessibility settings.",
+     "Other permissions" to "Display over other apps: shows the pause window on top of a guarded app. Notifications and alarms: deadline reminders, and a quiet status notification while the guard runs, which you can turn off in Settings. Battery optimization: keeps the app running in the background. Start-up: re-schedules reminders after a restart. Interlude lists the apps you can launch so you can choose which to guard. That list is not stored or sent anywhere.",
+@@ -137,9 +137,9 @@ fun AboutDialog(onDismiss: () -> Unit) {
+                 Text("About Interlude", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
+                 Spacer(Modifier.height(8.dp))
+                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+-                    Text("Version 1.0", fontWeight = FontWeight.SemiBold, color = c.onSurface)
++                    Text("Version ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                     Text("Interlude is an app blocker that slows you down instead of locking you out. When you open an app you chose to guard, a pause window appears with a countdown, your tasks and your time left for the day.", color = c.onSurfaceVariant, fontSize = 14.sp)
+-                    Text("Get your tasks done and the wait gets shorter. Everything stays on your phone: no account, no ads, no analytics, no internet permission.", color = c.onSurfaceVariant, fontSize = 14.sp)
++                    Text("Get your tasks done and the wait gets shorter. Everything stays on your phone: no account, no ads, no analytics.", color = c.onSurfaceVariant, fontSize = 14.sp)
+                     Text("Features", fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                     Text("- Pause before guarded apps, grouped your way\n- Tasks shorten the wait; important tasks add time, optional ones don't\n- Daily limits per group, with time checks while in an app\n- Strict mode, streaks and Freeze\n- Deadlines and reminders with Mark done / Snooze\n- Calendar month view\n- Three home-screen widgets\n- Themes and fonts", color = c.onSurfaceVariant, fontSize = 14.sp)
+                     Text("Made to be minimal: flat colors, one accent, no distractions.", color = c.onSurfaceVariant, fontSize = 14.sp)
+diff --git a/app/src/main/java/com/interlude/app/Reminders.kt b/app/src/main/java/com/interlude/app/Reminders.kt
+index 05ff6b2..83e01f8 100644
+--- a/app/src/main/java/com/interlude/app/Reminders.kt
++++ b/app/src/main/java/com/interlude/app/Reminders.kt
+@@ -125,7 +125,11 @@ object Reminders {
+     fun fireStart(ctx: Context, id: Long) {
+         val t = Store.taskById(id) ?: return
+         if (t.done || t.startNotified) return
+-        if (!Perms.notificationsGranted(ctx)) return
++        if (!Perms.notificationsGranted(ctx)) {
++            // Dropped on purpose: mark it handled so it is not retried on every start or reboot.
++            Store.markStartNotified(id)
++            return
++        }
+         Store.markStartNotified(id)
+         showStart(ctx, t)
+     }
+@@ -133,7 +137,11 @@ object Reminders {
+     fun fire(ctx: Context, id: Long) {
+         val t = Store.taskById(id) ?: return
+         if (t.done) return
+-        if (!Perms.notificationsGranted(ctx)) return
++        if (!Perms.notificationsGranted(ctx)) {
++            // Dropped on purpose: mark it handled so it is not retried on every start or reboot.
++            Store.markReminded(id)
++            return
++        }
+         Store.markReminded(id)
+         show(ctx, t)
+     }
+diff --git a/app/src/main/java/com/interlude/app/Screens.kt b/app/src/main/java/com/interlude/app/Screens.kt
+index e1f8eb5..2996e7f 100644
+--- a/app/src/main/java/com/interlude/app/Screens.kt
++++ b/app/src/main/java/com/interlude/app/Screens.kt
+@@ -254,6 +254,7 @@ fun DashboardScreen(
+         Gap(24)
+         Rule()
+         Gap(8)
++        val streakNow = DashboardModel.streakView(st, Routine.today())
+         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+             Column {
+                 Row(verticalAlignment = Alignment.CenterVertically) {
+@@ -261,13 +262,13 @@ fun DashboardScreen(
+                         Row(verticalAlignment = Alignment.CenterVertically) {
+                             Icon(
+                                 painterResource(R.drawable.ic_flame), contentDescription = null,
+-                                tint = if (st.streak.current > 0) c.primary else c.onSurfaceVariant,
++                                tint = if (streakNow.current > 0) c.primary else c.onSurfaceVariant,
+                                 modifier = Modifier.size(24.dp)
+                             )
+                             Spacer(Modifier.width(6.dp))
+-                            Text("${st.streak.current}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
++                            Text("${streakNow.current}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
+                         }
+-                        Text("Best ${st.streak.best}", fontSize = 12.sp, color = c.onSurfaceVariant)
++                        Text("Best ${streakNow.best}", fontSize = 12.sp, color = c.onSurfaceVariant)
+                     }
+                     Spacer(Modifier.weight(1f))
+                     val todayLabel = java.time.LocalDate.now().dayOfWeek
+@@ -1013,7 +1014,7 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit, on
+         Gap(8)
+         CollapsibleSection(
+             "Privacy",
+-            info = "Everything stays on your phone. Interlude has no internet permission." +
++            info = "Everything stays on your phone. Interlude has no accounts or analytics and sends none of your data anywhere." +
+                 (if (st.consent) " Withdrawing consent stops Interlude from seeing which app is open, until you agree again." else "")
+         ) {
+             AppCard {
+diff --git a/app/src/main/java/com/interlude/app/Store.kt b/app/src/main/java/com/interlude/app/Store.kt
+index 874f2b8..918455a 100644
+--- a/app/src/main/java/com/interlude/app/Store.kt
++++ b/app/src/main/java/com/interlude/app/Store.kt
+@@ -8,8 +8,6 @@ import kotlinx.coroutines.flow.asStateFlow
+ import kotlinx.coroutines.flow.update
+ import org.json.JSONObject
+ import java.time.LocalDate
+-import java.time.format.TextStyle
+-import java.util.Locale
+ 
+ /**
+  * Single source of truth for everything the app remembers.
+@@ -18,7 +16,10 @@ import java.util.Locale
+ object Store {
+     private const val PREFS = "interlude_state"
+     private const val KEY = "state_v1"
++    /** The last save that loaded cleanly. Used to recover when the main save cannot be read. */
+     private const val KEY_BACKUP = "state_v1_backup"
++    /** The original text of a save that was unreadable or had records dropped. Kept so nothing is lost for good. */
++    private const val KEY_DAMAGED = "state_v1_damaged"
+ 
+     private var prefs: SharedPreferences? = null
+     private val _state = MutableStateFlow(AppState())
+@@ -31,10 +32,26 @@ object Store {
+         val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+         prefs = p
+         val raw = p.getString(KEY, null)
+-        val loaded = if (raw != null) runCatching { stateFromJson(JSONObject(raw)) }.getOrNull() else null
+-        // Keep the unreadable save before starting blank, so a bad field can never destroy the only copy.
+-        if (raw != null && loaded == null) p.edit().putString(KEY_BACKUP, raw).apply()
+-        _state.value = loaded ?: AppState(dayKey = LocalDate.now().toString())
++        var dropped = 0
++        val loaded = if (raw != null) {
++            runCatching { stateFromJson(JSONObject(raw)) { dropped += it } }.getOrNull()
++        } else null
++        val edit = p.edit()
++        // Keep the original text of a damaged save (unreadable, or with single records dropped).
++        if (raw != null && (loaded == null || dropped > 0)) edit.putString(KEY_DAMAGED, raw)
++        val start: AppState
++        if (loaded == null) {
++            // The main save is missing or unreadable: go back to the last save that loaded cleanly.
++            val backup = p.getString(KEY_BACKUP, null)
++            start = backup?.let { runCatching { stateFromJson(JSONObject(it)) }.getOrNull() }
++                ?: AppState(dayKey = LocalDate.now().toString())
++        } else {
++            start = loaded
++            // Only a clean load becomes the new "last good" copy.
++            if (raw != null && dropped == 0) edit.putString(KEY_BACKUP, raw)
++        }
++        edit.apply()
++        _state.value = start
+         ensureDay()
+         startRoutineTracking()
+     }
+@@ -101,36 +118,15 @@ object Store {
+         val today = LocalDate.now()
+         val s = _state.value
+         if (s.dayKey == today.toString()) return
+-        var d = runCatching { LocalDate.parse(s.dayKey) }.getOrNull()
+-        if (d == null || d.isAfter(today)) {
++        val from = runCatching { LocalDate.parse(s.dayKey) }.getOrNull()
++        if (from == null || from.isAfter(today)) {
+             change { it.copy(dayKey = today.toString()) }
+             return
+         }
+-        var streak = s.streak
+-        var tasks = s.tasks
+-        var groups = s.groups
+-        val hist = streak.history.toMutableList()
+-        var guard = 0
+-        while (d!!.isBefore(today) && guard++ < Routine.KEEP.toInt()) {
+-            val ok = !streak.brokenToday
+-            hist.add(DayRec(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()), ok))
+-            var current = streak.current
+-            var best = streak.best
+-            if (ok) {
+-                current += 1
+-                best = maxOf(best, current)
+-            }
+-            streak = streak.copy(current = current, best = best, brokenToday = false, reason = "")
+-            groups = groups.map { it.copy(usedSec = 0L, overOpens = 0) }
+-            tasks = tasks
+-                // Repeating routines start fresh each day. One that doesn't repeat stays in the list, marked done.
+-                .map { if (it.cat == Cat.ROUTINE && it.repeatMask != Schedule.ONCE) it.copy(done = false, doneDay = null) else it }
+-            d = d.plusDays(1)
+-        }
+-        streak = streak.copy(history = hist.takeLast(7))
++        val r = DayRoll.roll(s, from, today)
+         change {
+             it.copy(
+-                streak = streak, tasks = tasks, groups = groups,
++                streak = r.streak, tasks = r.tasks, groups = r.groups,
+                 pauses = 0, closed = 0, dayKey = today.toString()
+             )
+         }
+@@ -361,7 +357,9 @@ object Store {
+     }
+ 
+     fun setSupporter(v: Boolean) {
+-        change { it.copy(supporter = v) }
++        change(persist = false) { it.copy(supporter = v) }
++        // commit() (not apply()) so the write is on disk before Billing consumes the tip.
++        prefs?.edit()?.putString(KEY, stateToJson(_state.value).toString())?.commit()
+     }
+ 
+     fun setSettings(f: (Settings) -> Settings) {
+@@ -374,6 +372,8 @@ object Store {
+     fun clearAll(ctx: Context) {
+         _state.value.tasks.forEach { Reminders.cancel(ctx, it.id); Reminders.dismiss(ctx, it.id) }
+         _state.value = AppState(dayKey = LocalDate.now().toString())
++        // Clearing means clearing: the recovery copies must not bring the old data back.
++        prefs?.edit()?.remove(KEY_BACKUP)?.remove(KEY_DAMAGED)?.apply()
+         flush()
+         pokeWidgets()
+     }
+diff --git a/app/src/main/java/com/interlude/app/Support.kt b/app/src/main/java/com/interlude/app/Support.kt
+index eb6367e..c3dc34c 100644
+--- a/app/src/main/java/com/interlude/app/Support.kt
++++ b/app/src/main/java/com/interlude/app/Support.kt
+@@ -40,11 +40,11 @@ import androidx.compose.ui.unit.sp
+ 
+ /**
+  * Two ways to tip, chosen by build:
+- *  - SHOW_DONATE_LINK = true  -> an outside donation link (direct-APK build; keep DONATE_URL filled in).
+- *  - SHOW_DONATE_LINK = false -> in-app tips through Google Play Billing (Play Store build; see Billing.kt).
+- * Set this per build before you package the app. It is NOT read from where the app was installed.
++ *  - Default build (direct APK): an outside donation link. Fill in DONATE_URL.
++ *  - Play build (`-PplayBuild=true`): in-app tips through Google Play Billing (see Billing.kt).
++ * It is chosen when you build, NOT read from where the app was installed.
+  */
+-const val SHOW_DONATE_LINK = true
++val SHOW_DONATE_LINK: Boolean = !BuildConfig.PLAY_BUILD
+ 
+ /** TODO: paste your donation page here (Ko-fi, PayPal.me, GCash link page, etc.). Leave empty until it exists. */
+ const val DONATE_URL = ""
+@@ -91,11 +91,13 @@ fun SupportCard(st: AppState) {
+                 )
+                 Spacer(Modifier.height(12.dp))
+                 if (SHOW_DONATE_LINK) {
+-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-                        Button(enabled = DONATE_URL.isNotBlank(), onClick = { openUrl(ctx, DONATE_URL) }) { Text("Donate") }
+-                        OutlinedButton(onClick = { confirm = true }) { Text("I've donated") }
+-                    }
+-                    if (DONATE_URL.isBlank()) {
++                    // Without a real donation page there is nothing to donate to, so no trust-based unlock either.
++                    if (DONATE_URL.isNotBlank()) {
++                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++                            Button(onClick = { openUrl(ctx, DONATE_URL) }) { Text("Donate") }
++                            OutlinedButton(onClick = { confirm = true }) { Text("I've donated") }
++                        }
++                    } else {
+                         Spacer(Modifier.height(4.dp))
+                         Text("The donation link is not set up yet.", fontSize = 14.sp, color = c.onSurfaceVariant)
+                     }
+@@ -106,7 +108,7 @@ fun SupportCard(st: AppState) {
+         }
+     }
+ 
+-    if (confirm && SHOW_DONATE_LINK) {
++    if (confirm && SHOW_DONATE_LINK && DONATE_URL.isNotBlank()) {
+         AlertDialog(
+             onDismissRequest = { confirm = false },
+             containerColor = c.surface,
+diff --git a/app/src/test/java/com/interlude/app/PersistenceTest.kt b/app/src/test/java/com/interlude/app/PersistenceTest.kt
+new file mode 100644
+index 0000000..ec58470
+--- /dev/null
++++ b/app/src/test/java/com/interlude/app/PersistenceTest.kt
+@@ -0,0 +1,126 @@
++package com.interlude.app
++
++import org.json.JSONArray
++import org.json.JSONObject
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import java.time.LocalDate
++import java.time.ZoneId
++import java.util.Locale
++
++/** Save loading, damaged saves, and the midnight rollover. */
++class PersistenceTest {
++    private val utc = ZoneId.of("UTC")
++
++    private fun roll(s: AppState, from: LocalDate, today: LocalDate) =
++        DayRoll.roll(s, from, today, utc, Locale.ENGLISH)
++
++    private fun goodSave(): JSONObject {
++        val s = AppState(
++            tasks = listOf(
++                Task(id = 1, name = "a", cat = Cat.IMPORTANT),
++                Task(id = 2, name = "b", cat = Cat.ROUTINE)
++            ),
++            nextId = 3, dayKey = "2024-01-01"
++        )
++        return stateToJson(s)
++    }
++
++    @Test
++    fun cleanSaveLoadsWithNothingDropped() {
++        var dropped = 0
++        val s = stateFromJson(goodSave()) { dropped += it }
++        assertEquals(2, s.tasks.size)
++        assertEquals(0, dropped)
++    }
++
++    @Test
++    fun oneBadTaskIsReportedNotSilentlyDropped() {
++        val o = goodSave()
++        o.getJSONArray("tasks").put("not an object")
++        var dropped = 0
++        val s = stateFromJson(o) { dropped += it }
++        assertEquals(2, s.tasks.size)
++        assertEquals(1, dropped)
++    }
++
++    @Test
++    fun partialJsonLoadsWithDefaults() {
++        val s = stateFromJson(JSONObject("{\"nextId\": 7}"))
++        assertTrue(s.tasks.isEmpty())
++        assertEquals(7L, s.nextId)
++    }
++
++    @Test(expected = org.json.JSONException::class)
++    fun corruptJsonThrowsSoTheStoreCanRestoreTheBackup() {
++        JSONObject("{ this is not json")
++    }
++
++    @Test
++    fun badStreakHistoryMakesTheWholeLoadFail() {
++        val o = goodSave()
++        o.put("streak", JSONObject().put("history", JSONArray().put("oops")))
++        val result = runCatching { stateFromJson(o) }
++        assertTrue(result.isFailure)
++    }
++
++    @Test
++    fun skippingThreeCleanDaysAddsThreeToTheStreak() {
++        val s = AppState(streak = Streak(current = 2, best = 2))
++        val r = roll(s, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 4))
++        assertEquals(5, r.streak.current)
++        assertEquals(5, r.streak.best)
++        assertEquals(3, r.streak.history.size)
++        assertTrue(r.streak.history.all { it.ok })
++        assertFalse(r.streak.brokenToday)
++    }
++
++    @Test
++    fun brokenFirstDayIsMissedAndLaterDaysAreJudgedOnTheirOwn() {
++        // Monday broken (short freeze), back on Wednesday: Monday missed, Tuesday has no break on record.
++        val monday = LocalDate.of(2024, 1, 1)
++        val freezeEnd = monday.atTime(10, 0).atZone(utc).toInstant().toEpochMilli()
++        val s = AppState(streak = Streak(current = 0, best = 4, brokenToday = true), freezeUntil = freezeEnd)
++        val r = roll(s, monday, monday.plusDays(2))
++        assertEquals(listOf(false, true), r.streak.history.map { it.ok })
++        assertEquals(1, r.streak.current)
++        assertEquals(4, r.streak.best)
++    }
++
++    @Test
++    fun aFreezeThatRunsIntoLaterDaysBreaksThem() {
++        val monday = LocalDate.of(2024, 1, 1)
++        val freezeEnd = monday.plusDays(1).atTime(12, 0).atZone(utc).toInstant().toEpochMilli()
++        val s = AppState(streak = Streak(current = 3, best = 3, brokenToday = true), freezeUntil = freezeEnd)
++        val r = roll(s, monday, monday.plusDays(3))
++        assertEquals(listOf(false, false, true), r.streak.history.map { it.ok })
++        assertEquals(1, r.streak.current)
++    }
++
++    @Test
++    fun rolloverResetsUsageAndRepeatingRoutines() {
++        val group = Group(
++            id = 5, name = "g", apps = listOf("x"), limitMin = 60,
++            baseSec = 10, perTaskSec = 5, checkinMin = 5, strict = false,
++            usedSec = 99L, overOpens = 2
++        )
++        val routine = Task(id = 1, name = "r", cat = Cat.ROUTINE, done = true)
++        val s = AppState(tasks = listOf(routine), groups = listOf(group))
++        val r = roll(s, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 2))
++        assertEquals(0L, r.groups[0].usedSec)
++        assertEquals(0, r.groups[0].overOpens)
++        assertFalse(r.tasks[0].done)
++    }
++
++    @Test
++    fun ganttCountsCalendarDaysAcrossDaylightSaving() {
++        // New York springs forward on 2024-03-10: that local day has 23 hours.
++        val ny = ZoneId.of("America/New_York")
++        val start = LocalDate.of(2024, 3, 10).atStartOfDay(ny).toInstant().toEpochMilli()
++        val last = LocalDate.of(2024, 3, 14).atTime(0, 30).atZone(ny).toInstant().toEpochMilli()
++        // Four days later is the 14th: 5 calendar days (10, 11, 12, 13, 14).
++        assertEquals(5, Gantt.days(last, start, ny))
++    }
++}
