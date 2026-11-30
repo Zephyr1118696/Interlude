@@ -208,6 +208,8 @@ fun DashboardScreen(
         Gap(24)
 
         /* App groups */
+        Rule()
+        Gap(h = 8)
         SectionTitle("App groups")
         Gap(12)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -247,28 +249,43 @@ fun DashboardScreen(
         Gap(24)
 
         /* Streak */
+
+        Rule()
+        Gap(8)
+        SectionTitle("Streak")
         val streakNow = DashboardModel.streakView(st, Routine.today())
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${streakNow.current}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
-            Spacer(Modifier.width(8.dp))
-            Text("day streak", fontSize = 14.sp, color = c.onSurfaceVariant)
-            Spacer(Modifier.weight(1f))
-            Text("Best ${streakNow.best}", fontSize = 12.sp, color = c.onSurfaceVariant)
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                painterResource(R.drawable.ic_flame), contentDescription = null,
+                                tint = if (streakNow.current > 0) Color(0xFFE87524) else c.onSurfaceVariant,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("${streakNow.current}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
+                        }
+                        Text("Best ${streakNow.best}", fontSize = 12.sp, color = c.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    val todayLabel = java.time.LocalDate.now().dayOfWeek
+                        .getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        DashboardModel.streakDays(st.streak.history, todayLabel, st.streak.brokenToday).forEach { DayDot(it) }
+                    }
+                }
+                if (st.streak.brokenToday && st.streak.reason.isNotBlank()) {
+                    Gap(8)
+                    Text(st.streak.reason, fontSize = 12.sp, color = c.onSurfaceVariant)
+                }
+            }
         }
-        Gap(12)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val todayLabel = java.time.LocalDate.now().dayOfWeek
-                .getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
-            DashboardModel.streakDays(st.streak.history, todayLabel, st.streak.brokenToday).forEach { DayDot(it) }
-        }
-        if (st.streak.brokenToday && st.streak.reason.isNotBlank()) {
-            Gap(8)
-            Text(st.streak.reason, fontSize = 12.sp, color = c.onSurfaceVariant)
-        }
-
-        Gap(24)
-
+        Gap(h = 16)
         /* Pauses */
+        Rule()
+        Gap(h = 8)
         Row {
             Text(if (st.pauses == 0) "No pauses yet" else plural(st.pauses, "pause"), color = c.onSurface)
             Spacer(Modifier.weight(1f))
@@ -280,6 +297,8 @@ fun DashboardScreen(
         }
 
         Gap(24)
+        Rule()
+        Gap(h = 8)
 
         if (!frozen) {
             Row(verticalAlignment = Alignment.CenterVertically) {
