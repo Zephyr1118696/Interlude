@@ -177,7 +177,8 @@ fun DashboardScreen(
         SectionTitle("Today")
         Gap(12)
         val ring = DashboardModel.tasks(st.tasks, now)
-        val counting = tone("warn", dark).fg
+        // Adding time: amber on the neutral Mono theme, the theme accent otherwise.
+        val counting = if (effectivePalette(st) == "mono") tone("warn", dark).fg else c.secondary
         AppCard(Modifier.tourTarget("ring")) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -220,7 +221,7 @@ fun DashboardScreen(
                 if (ring.total > 0) {
                     Gap(12)
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        LegendDot(graphicAccent(), "Done")
+                        LegendDot(c.primary, "Done")
                         LegendDot(counting, "Adding time")
                         LegendDot(c.outline, "Later")
                     }
@@ -331,7 +332,7 @@ fun DashboardScreen(
 @Composable
 private fun TaskRing(t: DashboardModel.Tasks, counting: Color, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
-    val doneColor = graphicAccent()
+    val doneColor = c.primary
     val description = "${t.done} of ${t.total} tasks done" + (if (t.counting.isNotEmpty()) ", ${t.counting.size} adding time" else "")
     Box(modifier.clearAndSetSemantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {

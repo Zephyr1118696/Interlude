@@ -61,18 +61,18 @@ object Onboarding {
     )
 
     /**
-     * One step of the tour. [tab] is the tab that should be showing. [target] names the part of the screen to highlight
-     * (empty for none). [tapTab], if set, is the tab to open when the user taps the highlight (or Next).
+     * One step of the tour. [target] names the part of the screen to highlight (empty for none).
+     * [tapTab], if set, is the tab to open when the user taps the highlight (or Next).
      */
-    class TourStep(val id: String, val tab: Int, val target: String, val text: String, val tapTab: Int? = null)
+    class TourStep(val id: String, val target: String, val text: String, val tapTab: Int? = null)
 
     /** Tabs, in order: 0 Dashboard, 1 Tasks, 2 Calendar, 3 Apps, 4 Settings. */
     val tour: List<TourStep> = listOf(
-        TourStep("ring", 0, "ring", "This ring is your day. Filled is done, amber is adding waiting time."),
-        TourStep("tasks", 0, "tab1", "Tap Tasks. Add routines that repeat, and important tasks with a start time and a deadline.", tapTab = 1),
-        TourStep("calendar", 1, "tab2", "Tap Calendar. Your deadlines show as rings on the month.", tapTab = 2),
-        TourStep("apps", 2, "tab3", "Tap Apps. Each group has its own wait, limit, reminder and sleep mode.", tapTab = 3),
-        TourStep("settings", 3, "tab4", "Tap Settings. Your sleep hours, look and permissions live here.", tapTab = 4),
-        TourStep("done", 4, "", "You're set. You can replay this tour any time from Settings.")
+        TourStep("ring", "ring", "This ring is your day. Filled is done, the highlighted segment is adding waiting time."),
+        TourStep("tasks", "tab1", "Tap Tasks. Add routines that repeat, and important tasks with a start time and a deadline.", tapTab = 1),
+        TourStep("calendar", "tab2", "Tap Calendar. Your deadlines show as rings on the month.", tapTab = 2),
+        TourStep("apps", "tab3", "Tap Apps. Each group has its own wait, limit, reminder and sleep mode.", tapTab = 3),
+        TourStep("settings", "tab4", "Tap Settings. Your sleep hours, look and permissions live here.", tapTab = 4),
+        TourStep("done", "", "You're set. You can replay this tour any time from Settings.")
     )
 }

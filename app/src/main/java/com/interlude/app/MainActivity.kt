@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -113,9 +114,9 @@ fun InterludeRoot(resumeTick: Int) {
     LaunchedEffect(perms.accessibility, st.consent, showPerms) {
         if (perms.accessibility && !st.consent && !showPerms) askConsent = true
     }
-    // Suggest widgets once, after setup, unless the user opted out.
-    LaunchedEffect(st.setupDone, showPerms, tourStep) {
-        if (st.setupDone && !showPerms && tourStep < 0 && !Store.widgetsPopupDismissed()) {
+    // Suggest widgets once, after setup and the tour, unless the user opted out.
+    LaunchedEffect(st.setupDone, st.tourDone, showPerms, tourStep) {
+        if (st.setupDone && st.tourDone && !showPerms && tourStep < 0 && !Store.widgetsPopupDismissed()) {
             showWidgetsPopup = true
         }
     }
@@ -141,6 +142,8 @@ fun InterludeRoot(resumeTick: Int) {
                     "Settings" to Icons.Filled.Settings
                 )
                 Scaffold(
+                    // While the tour shows, the app behind it must not be reachable by TalkBack.
+                    modifier = if (tourStep >= 0) Modifier.clearAndSetSemantics {} else Modifier,
                     containerColor = c.background,
                     bottomBar = {
                         NavigationBar(containerColor = c.surface) {

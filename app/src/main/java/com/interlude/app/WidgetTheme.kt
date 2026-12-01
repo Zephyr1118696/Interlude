@@ -21,17 +21,23 @@ object WidgetTheme {
     fun rowRes(ctx: Context): Int =
         if (isNight(ctx)) R.drawable.widget_row_bg_dark else R.drawable.widget_row_bg
 
-    fun ink(ctx: Context): Int =
-        Color.parseColor(if (isNight(ctx)) "#ECEBE6" else "#1D1D1B")
+    // Parsed once at class load: widgets are drawn often and these never change.
+    private val inkDark = Color.parseColor("#ECEBE6")
+    private val inkLight = Color.parseColor("#1D1D1B")
+    private val mutedDark = Color.parseColor("#9A9993")
+    private val mutedLight = Color.parseColor("#6B6A64")
+    private val overDark = Color.parseColor("#E39A90")
+    private val overLight = Color.parseColor("#A13B30")
+    private val soonDark = Color.parseColor("#D2B463")
+    private val soonLight = Color.parseColor("#6E5414")
 
-    fun muted(ctx: Context): Int =
-        Color.parseColor(if (isNight(ctx)) "#9A9993" else "#6B6A64")
+    fun ink(ctx: Context): Int = if (isNight(ctx)) inkDark else inkLight
 
-    fun over(ctx: Context): Int =
-        Color.parseColor(if (isNight(ctx)) "#E39A90" else "#A13B30")
+    fun muted(ctx: Context): Int = if (isNight(ctx)) mutedDark else mutedLight
 
-    fun soon(ctx: Context): Int =
-        Color.parseColor(if (isNight(ctx)) "#D2B463" else "#6E5414")
+    fun over(ctx: Context): Int = if (isNight(ctx)) overDark else overLight
+
+    fun soon(ctx: Context): Int = if (isNight(ctx)) soonDark else soonLight
 
     private val accentLight = mapOf(
         "mono" to "#55534E",

@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-/** TODO before publishing: replace with your real contact email. It is shown in the privacy policy. */
+/** A real contact address, shown in the privacy policy. Change it here if you publish under a different one. */
 const val CONTACT_EMAIL = "dyniloaffy@gmail.com"
 
 /** Shown before the user is sent to Android's Accessibility settings (Google Play's "prominent disclosure"). */

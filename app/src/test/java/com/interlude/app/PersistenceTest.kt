@@ -37,6 +37,20 @@ class PersistenceTest {
     }
 
     @Test
+    fun reminderAnimationSurvivesSaveAndLoad() {
+        val s = AppState(settings = Settings(reminderAnim = "pulse"))
+        assertEquals("pulse", stateFromJson(stateToJson(s)).settings.reminderAnim)
+    }
+
+    @Test
+    fun aGapLongerThanTheKeptRoutineHistoryStillRollsEveryDay() {
+        val start = LocalDate.of(2022, 1, 1)
+        val days = Routine.KEEP.toInt() + 50
+        val r = roll(AppState(), start, start.plusDays(days.toLong()))
+        assertEquals(days, r.streak.current)
+    }
+
+    @Test
     fun oneBadTaskIsReportedNotSilentlyDropped() {
         val o = goodSave()
         o.getJSONArray("tasks").put("not an object")

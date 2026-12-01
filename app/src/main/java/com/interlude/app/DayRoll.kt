@@ -11,6 +11,9 @@ import java.util.Locale
  * ([Streak.brokenToday], which only describes the first day), or if a freeze was still running when it began.
  */
 object DayRoll {
+    /** Safety cap only: a corrupted day key far in the past must not loop for a huge number of days. */
+    private const val MAX_DAYS = 3_660
+
     class Result(val streak: Streak, val tasks: List<Task>, val groups: List<Group>)
 
     fun roll(
@@ -26,7 +29,7 @@ object DayRoll {
         val hist = streak.history.toMutableList()
         var d = from
         var guard = 0
-        while (d.isBefore(today) && guard++ < Routine.KEEP.toInt()) {
+        while (d.isBefore(today) && guard++ < MAX_DAYS) {
             val frozen = s.freezeUntil > d.atStartOfDay(zone).toInstant().toEpochMilli()
             val ok = !streak.brokenToday && !frozen
             hist.add(DayRec(d.dayOfWeek.getDisplayName(TextStyle.SHORT, locale), ok))

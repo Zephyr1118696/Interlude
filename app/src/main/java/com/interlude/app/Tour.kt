@@ -16,8 +16,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -63,9 +68,14 @@ fun TourOverlay(step: Int, onStep: (Int) -> Unit, onOpenTab: (Int) -> Unit, onEn
     val c = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val last = step == Onboarding.tour.lastIndex
-    val amber = c.secondary
+    val highlight = c.secondary
+    // Ignore taps while a step change is pending, so a quick double tap cannot skip a step.
+    var advancing by remember { mutableStateOf(false) }
+    LaunchedEffect(step) { advancing = false }
 
     fun next() {
+        if (advancing) return
+        advancing = true
         s.tapTab?.let(onOpenTab)
         if (last) onEnd() else onStep(step + 1)
     }
@@ -74,6 +84,8 @@ fun TourOverlay(step: Int, onStep: (Int) -> Unit, onOpenTab: (Int) -> Unit, onEn
         val screenH = with(density) { maxHeight.toPx() }
         val pad = with(density) { 6.dp.toPx() }
         val gap = with(density) { 12.dp.toPx() }
+        // Keep the card on screen even when the highlight is tall or sits near an edge.
+        val maxPad = screenH * 0.45f
 
         Canvas(
             Modifier.fillMaxSize()
@@ -91,17 +103,21 @@ fun TourOverlay(step: Int, onStep: (Int) -> Unit, onOpenTab: (Int) -> Unit, onEn
                 val size = Size(rect.width + 2 * pad, rect.height + 2 * pad)
                 val corner = CornerRadius(16.dp.toPx())
                 drawRoundRect(Color.Black, topLeft, size, corner, blendMode = BlendMode.Clear)
-                drawRoundRect(amber, topLeft, size, corner, style = Stroke(3.dp.toPx()))
+                drawRoundRect(highlight, topLeft, size, corner, style = Stroke(3.dp.toPx()))
             }
         }
 
         // The card goes above the highlight when it is in the lower half of the screen, below it otherwise.
         val cardModifier = when {
             rect == null -> Modifier.align(Alignment.Center)
-            rect.center.y < screenH / 2f ->
-                Modifier.align(Alignment.TopCenter).padding(top = with(density) { (rect.bottom + pad + gap).toDp() })
-            else ->
-                Modifier.align(Alignment.BottomCenter).padding(bottom = with(density) { (screenH - rect.top + pad + gap).toDp() })
+            rect.center.y < screenH / 2f -> {
+                val top = (rect.bottom + pad + gap).coerceAtMost(maxPad)
+                Modifier.align(Alignment.TopCenter).padding(top = with(density) { top.toDp() })
+            }
+            else -> {
+                val bottom = (screenH - rect.top + pad + gap).coerceAtMost(maxPad)
+                Modifier.align(Alignment.BottomCenter).padding(bottom = with(density) { bottom.toDp() })
+            }
         }
         Surface(
             modifier = cardModifier.padding(horizontal = 20.dp).widthIn(max = 420.dp),

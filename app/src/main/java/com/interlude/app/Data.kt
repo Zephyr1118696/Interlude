@@ -241,6 +241,7 @@ fun stateToJson(s: AppState): JSONObject = JSONObject().apply {
         put("sleepNights", s.settings.sleepNights)
         put("sleepWaitSec", s.settings.sleepWaitSec)
         put("keepAlive", s.settings.keepAlive)
+        put("reminderAnim", s.settings.reminderAnim)
     })
     put("streak", JSONObject().apply {
         put("current", s.streak.current)
@@ -286,7 +287,8 @@ fun stateFromJson(o: JSONObject, onDropped: (Int) -> Unit = {}): AppState {
         bedMin = so.optInt("bedMin", d.bedMin),
         wakeMin = so.optInt("wakeMin", d.wakeMin),
         sleepNights = so.optInt("sleepNights", d.sleepNights),
-        sleepWaitSec = so.optInt("sleepWaitSec", d.sleepWaitSec)
+        sleepWaitSec = so.optInt("sleepWaitSec", d.sleepWaitSec),
+        reminderAnim = so.optString("reminderAnim", d.reminderAnim)
     )
     var dropped = 0
     val tasks = (0 until ta.length()).mapNotNull {
