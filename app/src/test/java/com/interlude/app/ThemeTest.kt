@@ -23,12 +23,18 @@ class ThemeTest {
     }
 
     @Test
-    fun everyPaletteInkIsReadableOnItsPage() {
+    fun everyPalettePrimaryAndLinkReadable() {
         Palettes.forEach { p ->
-            val light = contrast(p.accentInkLight, Color.White)
-            val dark = contrast(p.accentInkDark, Color(0xFF131312))
-            assertTrue("${p.id} light ink contrast $light", light >= 3.0)
-            assertTrue("${p.id} dark ink contrast $dark", dark >= 3.0)
+            listOf(false, true).forEach { dark ->
+                val primary = if (dark) p.dark else p.light
+                val onPrimary = onAccent(primary, dark)
+                val bg = if (dark) Color(0xFF131312) else Color.White
+                val link = linkColor(p, dark)
+                val r1 = contrast(onPrimary, primary)
+                val r2 = contrast(link, bg)
+                assertTrue("${p.id} onPrimary contrast $r1", r1 >= 4.5)
+                assertTrue("${p.id} link contrast $r2", r2 >= 4.5)
+            }
         }
     }
 }

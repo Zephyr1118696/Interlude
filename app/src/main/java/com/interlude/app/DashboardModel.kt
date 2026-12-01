@@ -56,10 +56,6 @@ object DashboardModel {
     fun usedFraction(g: Group): Float? =
         g.limitSec?.let { if (it <= 0L) 1f else (g.usedSec.toFloat() / it.toFloat()).coerceIn(0f, 1f) }
 
-    /** The share of pauses that ended with you closing the app instead, 0 to 1. */
-    fun closedShare(pauses: Int, closed: Int): Float =
-        if (pauses <= 0) 0f else (closed.toFloat() / pauses.toFloat()).coerceIn(0f, 1f)
-
     class StreakView(val current: Int, val best: Int)
 
     /**
@@ -72,19 +68,18 @@ object DashboardModel {
         return StreakView(now, maxOf(st.routineBest, now))
     }
 
-    enum class Day { OK, MISSED, UNKNOWN, TODAY_ON_TRACK, TODAY_BROKEN }
+    enum class Day { OK, MISSED, TODAY_ON_TRACK, TODAY_BROKEN }
 
     class DaySlot(val label: String, val state: Day)
 
     /**
-     * Seven dots, oldest first: up to six past days, then today. A day the app has no record of yet is [Day.UNKNOWN].
+     * The dots the Dashboard shows, oldest first: up to six past days, then today.
      * Today is "broken" when the streak was broken today (which includes freezing).
      */
     fun streakDays(history: List<DayRec>, todayLabel: String, brokenToday: Boolean): List<DaySlot> {
         val past = history.takeLast(6)
-        val unknown = List(6 - past.size) { DaySlot("", Day.UNKNOWN) }
         val known = past.map { DaySlot(it.label.take(1), if (it.ok) Day.OK else Day.MISSED) }
         val today = DaySlot(todayLabel.take(1), if (brokenToday) Day.TODAY_BROKEN else Day.TODAY_ON_TRACK)
-        return unknown + known + today
+        return known + today
     }
 }

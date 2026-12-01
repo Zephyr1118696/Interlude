@@ -6,8 +6,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -51,6 +53,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -106,20 +109,48 @@ fun DashboardScreen(
     onOpenTasks: () -> Unit,
     onOpenApps: () -> Unit
 ) {
+    val ctx = LocalContext.current
     val now = rememberNow()
     var showFreeze by remember { mutableStateOf(false) }
     val frozen = st.freezeUntil > now
     val c = MaterialTheme.colorScheme
     val dark = isDarkColors()
+    val tc = mainTaskColors()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        ScreenTitle("Dashboard")
-        if (!needsSetup || st.supporter) {
-            Gap(12)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (!needsSetup) StatusPill("Guard on", "ok")
-                if (st.supporter) SupporterBadge()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Dashboard", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onBackground, modifier = Modifier.semantics { heading() })
+                Text(java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM")), fontSize = 14.sp, color = c.onSurfaceVariant)
             }
+            if (!frozen && !needsSetup) OutlinedButton(onClick = { showFreeze = true }) { Text("Freeze") }
+        }
+        if (!frozen && !needsSetup) {
+            Text(
+                "Skips pauses \u00b7 resets your streak.",
+                fontSize = 12.sp, color = c.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+
+        Gap(12)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            when {
+                needsSetup -> StatusPill("Guard off", "warn")
+                frozen -> {
+                    val t = tone("", dark)
+                    Box(
+                        Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(50)).background(t.bg)
+                            .clickable(onClickLabel = "Unfreeze") { Store.unfreeze() }
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        Text("Frozen \u00b7 " + fmtDuration(st.freezeUntil - now) + " left", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = t.fg)
+                    }
+                }
+                st.groups.any { it.strict && it.isOver } -> StatusPill("Blocked until tomorrow", "bad")
+                else -> StatusPill("Guard on", "ok")
+            }
+            if (st.supporter) SupporterBadge()
         }
 
         if (needsSetup) {
@@ -141,21 +172,13 @@ fun DashboardScreen(
             Button(onClick = onSetup, modifier = Modifier.fillMaxWidth()) { Text("Turn on permissions") }
         }
 
-        if (frozen) {
-            Gap(12)
-            AppCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Frozen \u00b7 " + fmtDuration(st.freezeUntil - now) + " left", color = c.onSurface, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { Store.unfreeze() }) { Text("Unfreeze", color = c.onSurface) }
-                }
-            }
-        }
-
-        /* Tasks: the ring is the hero. Tap it to open the Tasks tab. */
+        /* Today: tasks card */
+        Gap(24)
+        SectionTitle("Today")
         Gap(12)
         val ring = DashboardModel.tasks(st.tasks, now)
-        val counting = c.secondary
-        AppCard(Modifier.clickable(onClickLabel = "Open tasks") { onOpenTasks() }.tourTarget("ring")) {
+        val counting = tone("warn", dark).fg
+        AppCard(Modifier.tourTarget("ring")) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TaskRing(ring, counting, Modifier.size(128.dp))
@@ -168,7 +191,7 @@ fun DashboardScreen(
                                 Text("Adding time to your wait", fontSize = 12.sp, color = c.onSurfaceVariant)
                                 ring.counting.take(3).forEach { t ->
                                     Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.size(10.dp).clip(CircleShape).background(counting))
+                                        CheckCircle(done = false, ring = tc.muted, label = t.name) { Store.toggleTask(ctx, t.id) }
                                         Spacer(Modifier.width(8.dp))
                                         Text(t.name, fontSize = 14.sp, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
@@ -197,118 +220,105 @@ fun DashboardScreen(
                 if (ring.total > 0) {
                     Gap(12)
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        LegendDot(c.primary, "Done")
+                        LegendDot(graphicAccent(), "Done")
                         LegendDot(counting, "Adding time")
                         LegendDot(c.outline, "Later")
                     }
                 }
+                Gap(12)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onOpenTasks) { Text("All tasks \u203a") }
+                }
             }
         }
 
-        Gap(24)
-
         /* App groups */
-        Rule()
-        Gap(h = 8)
-        SectionTitle("App groups")
+        Gap(24)
+        SectionTitle("App usage")
         Gap(12)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (st.groups.isEmpty()) {
                 AppCard {
-                    OutlinedButton(onClick = onOpenApps, modifier = Modifier.fillMaxWidth()) {
-                        Text("Create your first group")
+                    Column {
+                        Text("No groups yet. Pick the apps you want to slow down.", fontSize = 14.sp, color = c.onSurface)
+                        Gap(12)
+                        OutlinedButton(onClick = onOpenApps, modifier = Modifier.fillMaxWidth()) {
+                            Text("Create your first group")
+                        }
                     }
                 }
             }
             st.groups.forEach { g ->
-                Column {
-                    Row(Modifier.clickable(onClickLabel = "Open apps") { onOpenApps() }, verticalAlignment = Alignment.CenterVertically) {
-                        Text(g.name, fontWeight = FontWeight.SemiBold, color = c.onSurface)
-                        Spacer(Modifier.width(8.dp))
-                        Text(fmtSec(st.rawWaitSec(g, now)) + " wait", fontSize = 12.sp, color = c.onSurfaceVariant)
-                        Spacer(Modifier.weight(1f))
-                        val limit = g.limitSec
-                        Text(
+                AppCard {
+                    Column {
+                        Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Open apps") { onOpenApps() }, verticalAlignment = Alignment.CenterVertically) {
+                            Text(g.name, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                            Spacer(Modifier.width(8.dp))
+                            Text(fmtSec(st.rawWaitSec(g, now)) + " wait", fontSize = 12.sp, color = c.onSurfaceVariant)
+                            Spacer(Modifier.weight(1f))
+                            val limit = g.limitSec
                             when {
-                                limit == null -> fmtUsed(g.usedSec)
-                                g.isOver -> "Over"
-                                else -> fmtUsed(g.usedSec) + " of " + fmtHM(limit)
-                            },
-                            fontSize = 12.sp,
-                            color = if (g.isOver) tone("bad", dark).fg else c.onSurfaceVariant
-                        )
-                    }
-                    DashboardModel.usedFraction(g)?.let { f ->
-                        Gap(12)
-                        UsageBar(f, g.isOver, c.surfaceVariant, c.primary, c.error)
+                                limit == null -> Text(fmtUsed(g.usedSec), fontSize = 12.sp, color = c.onSurfaceVariant)
+                                g.isOver -> {
+                                    val t = tone("bad", dark)
+                                    Box(Modifier.clip(RoundedCornerShape(50)).background(t.bg).padding(horizontal = 12.dp, vertical = 4.dp)) {
+                                        Text("Over \u00b7 resets tomorrow", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = t.fg)
+                                    }
+                                }
+                                else -> Text(fmtHM(limit - g.usedSec) + " left", fontSize = 12.sp, color = c.onSurfaceVariant)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text("\u203a", fontSize = 16.sp, color = c.onSurfaceVariant)
+                        }
+                        DashboardModel.usedFraction(g)?.let { f ->
+                            Gap(12)
+                            UsageBar(f, g.isOver, usageTrack(), graphicAccent(), c.error)
+                        }
                     }
                 }
             }
         }
-
-        Gap(24)
 
         /* Streak */
-
-        Rule()
-        Gap(8)
-        SectionTitle("Streak")
-        val streakNow = DashboardModel.streakView(st, Routine.today())
-        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                painterResource(R.drawable.ic_flame), contentDescription = null,
-                                tint = if (streakNow.current > 0) Color(0xFFE87524) else c.onSurfaceVariant,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("${streakNow.current}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
-                        }
-                        Text("Best ${streakNow.best}", fontSize = 12.sp, color = c.onSurfaceVariant)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    val todayLabel = java.time.LocalDate.now().dayOfWeek
-                        .getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        DashboardModel.streakDays(st.streak.history, todayLabel, st.streak.brokenToday).forEach { DayDot(it) }
-                    }
-                }
-                if (st.streak.brokenToday && st.streak.reason.isNotBlank()) {
-                    Gap(8)
-                    Text(st.streak.reason, fontSize = 12.sp, color = c.onSurfaceVariant)
-                }
-            }
-        }
-        Gap(h = 16)
-        /* Pauses */
-        Rule()
-        Gap(h = 8)
-        Row {
-            Text(if (st.pauses == 0) "No pauses yet" else plural(st.pauses, "pause"), color = c.onSurface)
-            Spacer(Modifier.weight(1f))
-            if (st.pauses > 0) Text("${st.closed} closed instead", fontSize = 12.sp, color = c.onSurfaceVariant)
-        }
-        if (st.pauses > 0) {
-            Gap(8)
-            UsageBar(DashboardModel.closedShare(st.pauses, st.closed), false, c.surfaceVariant, c.primary, c.error)
-        }
-
         Gap(24)
-        Rule()
-        Gap(h = 8)
-
-        if (!frozen) {
+        SectionTitle("Streak")
+        Gap(12)
+        val streakNow = DashboardModel.streakView(st, Routine.today())
+        AppCard {
+        Column(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Freeze interruptions", fontWeight = FontWeight.SemiBold, color = c.onSurface)
-                    InfoButton("Need an app right now? Guarded apps open with no pause for a while. Your streak resets to 0.")
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            painterResource(R.drawable.ic_flame), contentDescription = null,
+                            tint = if (streakNow.current > 0) tone("warn", dark).fg else c.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("${streakNow.current}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
+                    }
+                    Text("Best ${streakNow.best}", fontSize = 12.sp, color = c.onSurfaceVariant)
                 }
-                OutlinedButton(onClick = { showFreeze = true }) { Text("Freeze") }
+                Spacer(Modifier.weight(1f))
+                val todayLabel = java.time.LocalDate.now().dayOfWeek
+                    .getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DashboardModel.streakDays(st.streak.history, todayLabel, st.streak.brokenToday).forEach { DayDot(it) }
+                }
             }
+            if (st.streak.brokenToday && st.streak.reason.isNotBlank()) {
+                Gap(8)
+                Text(st.streak.reason, fontSize = 12.sp, color = c.onSurfaceVariant)
+            }
+            Gap(8)
+            val routineUndone = st.tasks.any { it.cat == Cat.ROUTINE && Schedule.listedToday(it, now) && !it.done }
+            Text(
+                if (streakNow.current == 0 || routineUndone) "Finish your routines today to keep it." else "Kept ${streakNow.current} days in a row.",
+                fontSize = 12.sp, color = c.onSurfaceVariant
+            )
         }
+        }
+
         Gap(24)
     }
 
@@ -321,8 +331,9 @@ fun DashboardScreen(
 @Composable
 private fun TaskRing(t: DashboardModel.Tasks, counting: Color, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
+    val doneColor = graphicAccent()
     val description = "${t.done} of ${t.total} tasks done" + (if (t.counting.isNotEmpty()) ", ${t.counting.size} adding time" else "")
-    Box(modifier.semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+    Box(modifier.clearAndSetSemantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val sw = 10.dp.toPx()
             val topLeft = Offset(sw / 2, sw / 2)
@@ -335,14 +346,14 @@ private fun TaskRing(t: DashboardModel.Tasks, counting: Color, modifier: Modifie
                     val doneSweep = 360f * t.done / t.total
                     val countSweep = 360f * t.counting.size / t.total
                     if (countSweep > 0f) drawArc(counting, -90f + doneSweep, countSweep, false, topLeft, arc, style = Stroke(sw))
-                    if (doneSweep > 0f) drawArc(c.primary, -90f, doneSweep, false, topLeft, arc, style = Stroke(sw, cap = StrokeCap.Round))
+                    if (doneSweep > 0f) drawArc(doneColor, -90f, doneSweep, false, topLeft, arc, style = Stroke(sw, cap = StrokeCap.Round))
                 }
                 else -> {
                     val gap = if (n == 1) 0f else 6f
                     val step = 360f / n
                     t.segments.forEachIndexed { i, seg ->
                         val color = when (seg) {
-                            DashboardModel.Seg.DONE -> c.primary
+                            DashboardModel.Seg.DONE -> doneColor
                             DashboardModel.Seg.COUNTING -> counting
                             DashboardModel.Seg.LATER -> c.outline
                         }
@@ -364,7 +375,7 @@ private fun LegendDot(color: Color, label: String) {
     }
 }
 
-/** One of the seven streak dots: kept, missed, no record yet, today on track (dashed), or today broken. */
+/** One streak dot: kept, missed, today on track (dashed), or today broken. */
 @Composable
 private fun DayDot(slot: DashboardModel.DaySlot) {
     val c = MaterialTheme.colorScheme
@@ -381,7 +392,6 @@ private fun DayDot(slot: DashboardModel.DaySlot) {
                     Box(Modifier.fillMaxSize().border(1.5.dp, bad, CircleShape), contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.Close, contentDescription = "Broken", tint = bad, modifier = Modifier.size(12.dp))
                     }
-                DashboardModel.Day.UNKNOWN -> Box(Modifier.size(6.dp).clip(CircleShape).background(c.outline))
                 DashboardModel.Day.TODAY_ON_TRACK ->
                     Canvas(Modifier.fillMaxSize()) {
                         drawCircle(
@@ -411,7 +421,7 @@ private fun UsageBlock(g: Group, showName: Boolean) {
         }
         if (limit != null) {
             Gap(4)
-            UsageBar(g.usedSec.toFloat() / limit.toFloat(), g.usedSec >= limit && over, c.surfaceVariant, c.primary, c.error)
+            UsageBar(g.usedSec.toFloat() / limit.toFloat(), g.usedSec >= limit && over, usageTrack(), graphicAccent(), c.error)
         }
     }
 }

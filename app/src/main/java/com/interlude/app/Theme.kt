@@ -188,9 +188,40 @@ fun tone(kind: String, dark: Boolean): Tone = when (kind) {
 @Composable
 fun controlOutline(): Color = if (isDarkColors()) Color(0xFF6E6D66) else Color(0xFF8C8678)
 
-/** Ink on an accent: only rings and strokes use it, so 3:1 is the target. */
-internal fun onAccent(accent: Color, dark: Boolean): Color =
-    if (accent.luminance() < 0.4f) Color.White else if (dark) Color(0xFF131312) else Color(0xFF1D1D1B)
+@Composable
+fun cardSurface(): Color = if (isDarkColors()) Color(0xFF232321) else Color(0xFFF7F5F0)
+
+@Composable
+fun cardBorder(): Color = if (isDarkColors()) Color(0xFF4A4A43) else Color(0xFF9C9484)
+
+@Composable
+fun usageTrack(): Color = if (isDarkColors()) Color(0xFF3A3A34) else Color(0xFFD9D5CB)
+
+/** Fill for rings and bars: the dark accent clears 3:1 on light pages; primary already does in dark. */
+@Composable
+fun graphicAccent(): Color = if (isDarkColors()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+
+@Composable
+fun linkColor(): Color {
+    val dark = isDarkColors()
+    val p = Palettes.firstOrNull { if (dark) it.dark == MaterialTheme.colorScheme.primary else it.light == MaterialTheme.colorScheme.primary } ?: Palettes[0]
+    return linkColor(p, dark)
+}
+
+/** Ink on an accent: pick white or ink by measured contrast, so mid-tones don't get the wrong one. */
+internal fun onAccent(accent: Color, dark: Boolean): Color {
+    val ink = if (dark) Color(0xFF131312) else Color(0xFF1D1D1B)
+    val la = accent.luminance().toDouble()
+    fun ratio(candidate: Color): Double {
+        val lc = candidate.luminance().toDouble()
+        return (maxOf(la, lc) + 0.05) / (minOf(la, lc) + 0.05)
+    }
+    return if (ratio(Color.White) >= ratio(ink)) Color.White else ink
+}
+
+/** Link/small-text colour: accentLight in light mode, dark in dark mode (meets 4.5:1). */
+fun linkColor(palette: PaletteDef, dark: Boolean): Color =
+    if (dark) palette.dark else palette.accentLight
 
 @Composable
 fun InterludeTheme(palette: String, mode: String, font: String = "inter", content: @Composable () -> Unit) {
@@ -202,11 +233,11 @@ fun InterludeTheme(palette: String, mode: String, font: String = "inter", conten
         val raised = Color(0xFF2A2A27)
         val ink = Color(0xFFECEBE6)
         darkColorScheme(
-            primary = p.dark, onPrimary = p.onDark,
+            primary = p.dark, onPrimary = onAccent(p.dark, true),
             primaryContainer = raised, onPrimaryContainer = ink,
             secondary = p.accentDark, onSecondary = onAccent(p.accentDark, true),
             secondaryContainer = raised, onSecondaryContainer = ink,
-            tertiary = p.dark, onTertiary = p.onDark,
+            tertiary = p.dark, onTertiary = onAccent(p.dark, true),
             tertiaryContainer = raised, onTertiaryContainer = ink,
             background = bg, onBackground = ink,
             surface = surface, onSurface = ink,
@@ -227,11 +258,11 @@ fun InterludeTheme(palette: String, mode: String, font: String = "inter", conten
         val raised = Color(0xFFEAE8E2)
         val ink = Color(0xFF1D1D1B)
         lightColorScheme(
-            primary = p.light, onPrimary = Color.White,
+            primary = p.light, onPrimary = onAccent(p.light, false),
             primaryContainer = raised, onPrimaryContainer = ink,
             secondary = p.accentLight, onSecondary = onAccent(p.accentLight, false),
             secondaryContainer = raised, onSecondaryContainer = ink,
-            tertiary = p.light, onTertiary = Color.White,
+            tertiary = p.light, onTertiary = onAccent(p.light, false),
             tertiaryContainer = raised, onTertiaryContainer = ink,
             background = bg, onBackground = ink,
             surface = surface, onSurface = ink,

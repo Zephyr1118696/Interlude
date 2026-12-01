@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -138,10 +139,11 @@ fun CalendarScreen(st: AppState) {
                         for (col in 0..6) {
                             val date = if (dayNum in 1..daysInMonth) month.atDay(dayNum) else null
                             Box(
-                                Modifier.weight(1f).aspectRatio(1f).padding(2.dp)
+                                Modifier.weight(1f).heightIn(min = 48.dp)
                                     .clip(CircleShape)
                                     .background(if (date == selected) c.primary else if (date == today) c.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent)
-                                    .clickable(enabled = date != null) { if (date != null) selected = date },
+                                    .clickable(enabled = date != null) { if (date != null) selected = date }
+                                    .padding(2.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (date != null) {

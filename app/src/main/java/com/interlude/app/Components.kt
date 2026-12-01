@@ -208,8 +208,8 @@ fun AppCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        colors = CardDefaults.cardColors(containerColor = cardSurface()),
+        border = BorderStroke(1.dp, cardBorder())
     ) {
         Box(Modifier.padding(16.dp)) { content() }
     }
@@ -217,7 +217,7 @@ fun AppCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 
 @Composable
 fun UsageBar(fraction: Float, over: Boolean, track: Color, fill: Color, overColor: Color) {
-    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(track)) {
+    Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(track)) {
         Box(
             Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight()
                 .background(if (over) overColor else fill)
@@ -370,7 +370,7 @@ fun CollapsibleSection(
 ) {
     var open by rememberSaveable(title) { mutableStateOf(startOpen) }
     val turn by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
-    Column(Modifier.fillMaxWidth().animateContentSize()) {
+    Column(Modifier.fillMaxWidth().animateContentSize(animationSpec = androidx.compose.animation.core.tween(if (android.animation.ValueAnimator.areAnimatorsEnabled()) 300 else 0))) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                 .clickable(
@@ -485,7 +485,7 @@ data class TaskColors(
 fun mainTaskColors(): TaskColors {
     val c = MaterialTheme.colorScheme
     val soon = if (isDarkColors()) Color(0xFFD2B463) else Color(0xFF6E5414)
-    return TaskColors(c.onSurface, c.onSurfaceVariant, c.surface, c.outline, c.primary, soon, c.error)
+    return TaskColors(c.onSurface, c.onSurfaceVariant, c.surface, c.outline, linkColor(), soon, c.error)
 }
 
 @Composable

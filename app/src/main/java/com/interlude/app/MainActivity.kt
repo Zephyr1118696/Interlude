@@ -1,5 +1,6 @@
 package com.interlude.app
 
+import android.animation.ValueAnimator
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -17,8 +18,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
@@ -134,7 +135,7 @@ fun InterludeRoot(resumeTick: Int) {
               Box(Modifier.fillMaxSize()) {
                 val tabs: List<Pair<String, ImageVector>> = listOf(
                     "Dashboard" to Icons.Filled.Home,
-                    "Tasks" to Icons.Filled.Check,
+                    "Tasks" to Icons.Filled.List,
                     "Calendar" to Icons.Filled.DateRange,
                     "Apps" to Icons.Filled.Lock,
                     "Settings" to Icons.Filled.Settings
@@ -208,10 +209,11 @@ fun InterludeRoot(resumeTick: Int) {
                             targetState = tab,
                             transitionSpec = {
                                 val dir = if (targetState > initialState) 1 else -1
-                                (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(80)) { dir * it / 8 } +
-                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(60))) togetherWith
-                                    (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(80)) { -dir * it / 8 } +
-                                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(60)))
+                                val d = if (ValueAnimator.areAnimatorsEnabled()) 1 else 0
+                                (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(80 * d)) { dir * it / 8 } +
+                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(60 * d))) togetherWith
+                                    (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(80 * d)) { -dir * it / 8 } +
+                                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(60 * d)))
                             },
                             label = "tab"
                         ) { t ->

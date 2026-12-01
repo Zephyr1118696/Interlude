@@ -492,7 +492,7 @@ private fun FloatingCard(
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 if (showAdd) "Hide" else "Add a task",
-                                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.primary,
+                                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = linkColor(paletteOf(effectivePalette(st)), dark),
                                 modifier = Modifier.clickable { showAdd = !showAdd }.padding(vertical = 8.dp)
                             )
                             if (showAdd) {
@@ -530,7 +530,7 @@ private fun FloatingCard(
                         )
                         if (limit != null) {
                             Spacer(Modifier.height(12.dp))
-                            UsageBar(g.usedSec.toFloat() / limit.toFloat(), remaining == 0L, c.outline, c.primary, c.error)
+                            UsageBar(g.usedSec.toFloat() / limit.toFloat(), remaining == 0L, usageTrack(), graphicAccent(), c.error)
                         }
                     }
                 }
