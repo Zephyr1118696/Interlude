@@ -74,7 +74,7 @@ Long-press your home screen, choose **Widgets > Interlude**.
   - The vertical line is now. The chart starts at midnight today.
   - Bars turn amber in the last hour and red when overdue.
   - Make the widget taller to see more rows, or wider to see more days. Extra tasks collapse into "+N more".
-  - Tasks added before 1.5 have no start time, so they show a 1-day bar ending at their deadline.
+  - Tasks added before start dates were recorded have no start time, so they show a 1-day bar ending at their deadline.
 
 All widgets follow your light or dark setting and update whenever a task changes. Android also refreshes
 them about every 30 minutes. Widgets use the phone's own font, and the Deadlines chart uses Inter, because

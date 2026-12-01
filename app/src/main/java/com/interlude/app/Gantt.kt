@@ -29,7 +29,7 @@ object Gantt {
 
     /**
      * Where the bar starts: the start-by if set, otherwise when the task was added.
-     * A task saved before 1.5 has neither, so its bar is one day long, ending at the deadline.
+     * A task saved before start dates were recorded has neither, so its bar is one day long, ending at the deadline.
      * A start-by after the deadline is cut back to the deadline.
      */
     fun startOf(t: Task): Long {

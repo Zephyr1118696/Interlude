@@ -14,14 +14,14 @@ data class Task(
     val name: String,
     val cat: Cat,
     val done: Boolean = false,
-    /** The epoch day this task was marked done. Null for routines and for tasks done before 1.6. */
+    /** The epoch day this task was marked done. Null for routines and for tasks done before save schema 2. */
     val doneDay: Long? = null,
     val due: Long? = null,
     /** Minutes before the deadline to remind, or null for no reminder. */
     val remindMin: Int? = 60,
     val remindAt: Long? = null,
     val reminded: Boolean = false,
-    /** When the task was added. Start of its bar in the Gantt widget. Null for tasks saved before 1.5. */
+    /** When the task was added. Start of its bar in the Gantt widget. Null for tasks saved before start dates were recorded. */
     val start: Long? = null,
     /** Routine tasks only: the days (as epoch days) this task was ticked. See [Routine]. */
     val doneDays: List<Long> = emptyList(),
@@ -29,7 +29,7 @@ data class Task(
     val startBy: Long? = null,
     /** True once the "time to start" notification was shown, or its time had already passed when it was set. */
     val startNotified: Boolean = false,
-    /** Routine tasks only: first date and time of day (epoch ms). Null = no time set, counts all day as before 1.6. */
+    /** Routine tasks only: first date and time of day (epoch ms). Null = no time set, counts all day as before save schema 2. */
     val routineAt: Long? = null,
     /** Routine tasks only: weekdays it repeats on (Monday = bit 0, Sunday = bit 6). 127 = every day, 0 = once. */
     val repeatMask: Int = Schedule.EVERY_DAY
@@ -67,7 +67,7 @@ data class Group(
 }
 
 data class Settings(
-    // LEGACY (before 1.6): these four used to be global. Each group now has its own copy (see [Group]).
+    // LEGACY (before save schema 2): these four used to be global. Each group now has its own copy (see [Group]).
     // They are kept only so old saves load: on load, a group saved without its own rules gets a copy of these.
     // Nothing else reads them, and no screen edits them any more.
     val baseSec: Int = 5,
@@ -118,7 +118,7 @@ data class AppState(
     val routineSince: Long = 0L,
     /** Longest run of days with every routine task done. */
     val routineBest: Int = 0,
-    /** The first-run setup has been finished or skipped. Saves from before 1.6 that already hold data count as done. */
+    /** The first-run setup has been finished or skipped. Saves from before save schema 2 that already hold data count as done. */
     val setupDone: Boolean = false,
     /** The first-run tour has been finished or skipped. */
     val tourDone: Boolean = false
@@ -203,8 +203,8 @@ fun groupToJson(g: Group): JSONObject = JSONObject().apply {
 }
 
 /**
- * [legacy] is the old global settings. A group saved before 1.6 has no rules of its own, so it gets a copy of
- * them and keeps behaving exactly as before. Groups saved by 1.6 or later use their own values.
+ * [legacy] is the old global settings. A group saved before save schema 2 has no rules of its own, so it gets a copy of
+ * them and keeps behaving exactly as before. Groups saved since schema 2 use their own values.
  */
 fun groupFromJson(o: JSONObject, legacy: Settings): Group {
     val arr = o.optJSONArray("apps") ?: JSONArray()
@@ -274,7 +274,7 @@ fun stateFromJson(o: JSONObject, onDropped: (Int) -> Unit = {}): AppState {
     val ha = sk.optJSONArray("history") ?: JSONArray()
     val d = Settings()
     val hasData = o.optBoolean("consent", false) || ga.length() > 0 || ta.length() > 0
-    // Read the settings first: groups saved before 1.6 copy their rules from them.
+    // Read the settings first: groups from before save schema 2 copy their rules from them.
     val settings = Settings(
         baseSec = so.optInt("baseSec", d.baseSec),
         perTaskSec = so.optInt("perTaskSec", d.perTaskSec),
@@ -321,7 +321,7 @@ fun stateFromJson(o: JSONObject, onDropped: (Int) -> Unit = {}): AppState {
         supporter = o.optBoolean("supporter", false),
         routineSince = o.optLong("routineSince", 0L),
         routineBest = o.optInt("routineBest", 0),
-        // A save from before 1.6 that already holds anything (agreed, groups or tasks) is not a new user: no first-run setup or tour.
+        // A save from before save schema 2 that already holds anything (agreed, groups or tasks) is not a new user: no first-run setup or tour.
         setupDone = o.optBoolean("setupDone", hasData),
         tourDone = o.optBoolean("tourDone", hasData)
     )

@@ -14,7 +14,7 @@ import java.util.Locale
  * When tasks start to matter. No Android code in here, so it is unit-testable.
  *
  * The one rule that drives the wait (see [counts]): a task adds time to the wait when it is unfinished, is not
- * optional, and either has no time set (it counts all the time, as before 1.6) or its time has passed.
+ * optional, and either has no time set (it counts all the time, as before save schema 2) or its time has passed.
  *
  * - **Important tasks** may have a "start by" ([Task.startBy]). They add time only from that moment.
  * - **Routine tasks** may have a time ([Task.routineAt]) and a repeat ([Task.repeatMask]). They add time only after
@@ -47,7 +47,7 @@ object Schedule {
 
     /**
      * Does this task come up on [day]? Only routines with a time are ever "not today".
-     * A routine without a time comes up every day, exactly as before 1.6.
+     * A routine without a time comes up every day, exactly as before save schema 2.
      * A routine that doesn't repeat comes up from its date onward, until it is done.
      */
     fun occursOn(t: Task, day: Long): Boolean {
@@ -75,7 +75,7 @@ object Schedule {
     }
 
     private fun routineCounts(t: Task, nowMs: Long): Boolean {
-        val at = t.routineAt ?: return true // no time set: counts all the time, as before 1.6
+        val at = t.routineAt ?: return true // no time set: counts all the time, as before save schema 2
         if (t.repeatMask == ONCE) return nowMs >= at
         val now = Instant.ofEpochMilli(nowMs).atZone(zone)
         if (!occursOn(t, now.toLocalDate().toEpochDay())) return false

@@ -3,7 +3,7 @@
 Fill in anything in [brackets]. Google changes its forms, so if a question looks different, answer it
 in the same spirit and check Google's help text.
 
-## 0c. Before you start (version 1.3 additions)
+## 0c. Before you start (in-app tips)
 - [ ] **Create the in-app products.** Play Console > Monetize > Products > In-app products. Create three,
       with these exact product IDs (case sensitive): `tip_small`, `tip_medium`, `tip_large`. Give each a
       title (e.g. "Small tip"), description, and price. Activate all three.
@@ -18,11 +18,11 @@ in the same spirit and check Google's help text.
 - [ ] New home-screen widgets (Tasks, Routines, Deadlines) don't need extra Play Store setup, but you can mention them
       in the store description ("includes home-screen widgets").
 
-## 0. Before you start (version 1.2 additions)
+## 0. Before you start (Play build and foreground service)
 - [ ] Build for Play with `-PplayBuild=true` (see above). Google has rules about outside payment
       links, so the Play version gets in-app tips through Google Play Billing instead.
       The direct-APK version keeps the donation link; fill in `DONATE_URL` in `Support.kt`.
-- [ ] **Foreground service declaration.** Version 1.2 asks for a quiet "guarding" notification and, where the phone
+- [ ] **Foreground service declaration.** The Play build asks for a quiet "guarding" notification and, where the phone
       allows, runs as a foreground service (type: special use). In Play Console open **Policy > App content >
       Foreground service permissions** and describe it: "Keeps the app-guard running so it can notice when the user
       opens an app they chose to slow down, show a pause screen, and count time spent in those apps."

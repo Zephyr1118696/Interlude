@@ -9,7 +9,7 @@ import java.time.ZoneId
  *
  * Each routine task remembers the days it was ticked ([Task.doneDays], as epoch days). Nothing here runs at
  * midnight: a day simply has no tick if the task was not done, so a missed day needs no record.
- * "Since" is the first day Interlude started recording (the day 1.5 was installed). Days before it are unknown, never "missed".
+ * "Since" is the first day Interlude started recording (when tracking was added). Days before it are unknown, never "missed".
  */
 object Routine {
     /** How many days the widget grid shows. Today is the last one; the oldest drops off each midnight. */
