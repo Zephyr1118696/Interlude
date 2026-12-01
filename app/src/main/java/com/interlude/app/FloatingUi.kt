@@ -136,6 +136,8 @@ private const val REMINDER_MS = 3000
 @Composable
 private fun ReminderStage(text: String, style: String, onDone: () -> Unit) {
     val c = MaterialTheme.colorScheme
+    // The launcher icon is white on dark. Swap it on a light card, where white would be invisible.
+    val iconRes = if (isDarkColors()) R.drawable.ic_launcher_foreground else R.drawable.ic_launcher_foreground_inverse
     val shape = RoundedCornerShape(24.dp)
     var running by remember { mutableStateOf(false) }
     var spinning by remember { mutableStateOf(false) }
@@ -170,7 +172,7 @@ private fun ReminderStage(text: String, style: String, onDone: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground),
+                    painter = androidx.compose.ui.res.painterResource(iconRes),
                     contentDescription = null,
                     modifier = Modifier.size(72.dp).clip(androidx.compose.foundation.shape.CircleShape).rotate(spin)
                 )
@@ -194,7 +196,7 @@ private fun ReminderStage(text: String, style: String, onDone: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground),
+                    painter = androidx.compose.ui.res.painterResource(iconRes),
                     contentDescription = null,
                     modifier = Modifier.size(if (expanded) 72.dp else 96.dp).clip(androidx.compose.foundation.shape.CircleShape).rotate(spin).scale(pulse)
                 )
