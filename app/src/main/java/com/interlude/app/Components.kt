@@ -694,16 +694,21 @@ private fun tomorrowNine(): Long {
 @Composable
 fun DueEditor(draft: TaskPlan, onChange: (TaskPlan) -> Unit, colors: FormColors) {
     val ctx = LocalContext.current
+    // Fixed when the form opens, so a tapped quick pill stays highlighted instead of drifting every recomposition.
+    val in1h = remember { inOneHour() }
+    val tonightAt = remember { tonight() }
+    val tomorrowAt = remember { tomorrowNine() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Deadline", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
             InfoButton("The deadline for this task. You get a reminder before it, if you choose one.")
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Pill("In 1 hour", false, colors.pill) { onChange(draft.copy(due = inOneHour())) }
-            Pill("Tonight", false, colors.pill) { onChange(draft.copy(due = tonight())) }
-            Pill("Tomorrow 9 AM", false, colors.pill) { onChange(draft.copy(due = tomorrowNine())) }
-            Pill("Pick date and time", false, colors.pill) {
+            Pill("In 1 hour", draft.due == in1h, colors.pill) { onChange(draft.copy(due = in1h)) }
+            Pill("Tonight", draft.due == tonightAt, colors.pill) { onChange(draft.copy(due = tonightAt)) }
+            Pill("Tomorrow 9 AM", draft.due == tomorrowAt, colors.pill) { onChange(draft.copy(due = tomorrowAt)) }
+            val custom = draft.due != null && draft.due != in1h && draft.due != tonightAt && draft.due != tomorrowAt
+            Pill("Pick date and time", custom, colors.pill) {
                 pickDateTime(ctx, draft.due ?: inOneHour()) { ms -> onChange(draft.copy(due = ms)) }
             }
             Pill("No deadline", draft.due == null, colors.pill) { onChange(draft.copy(due = null)) }
@@ -751,16 +756,21 @@ private fun minuteOf(ms: Long): Int = Calendar.getInstance().apply { timeInMilli
 @Composable
 fun StartByEditor(plan: TaskPlan, onChange: (TaskPlan) -> Unit, colors: FormColors) {
     val ctx = LocalContext.current
+    // Fixed when the form opens, so a tapped quick pill stays highlighted.
+    val in1h = remember { inOneHour() }
+    val tonightAt = remember { tonight() }
+    val tomorrowAt = remember { tomorrowNine() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Start by", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
             InfoButton("The task adds waiting time only after this time, and you get a notification then. With no start time it adds time right away.")
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Pill("In 1 hour", false, colors.pill) { onChange(plan.copy(startBy = inOneHour())) }
-            Pill("Tonight", false, colors.pill) { onChange(plan.copy(startBy = tonight())) }
-            Pill("Tomorrow 9 AM", false, colors.pill) { onChange(plan.copy(startBy = tomorrowNine())) }
-            Pill("Pick date and time", false, colors.pill) {
+            Pill("In 1 hour", plan.startBy == in1h, colors.pill) { onChange(plan.copy(startBy = in1h)) }
+            Pill("Tonight", plan.startBy == tonightAt, colors.pill) { onChange(plan.copy(startBy = tonightAt)) }
+            Pill("Tomorrow 9 AM", plan.startBy == tomorrowAt, colors.pill) { onChange(plan.copy(startBy = tomorrowAt)) }
+            val custom = plan.startBy != null && plan.startBy != in1h && plan.startBy != tonightAt && plan.startBy != tomorrowAt
+            Pill("Pick date and time", custom, colors.pill) {
                 pickDateTime(ctx, plan.startBy ?: inOneHour()) { ms -> onChange(plan.copy(startBy = ms)) }
             }
             Pill("No start time", plan.startBy == null, colors.pill) { onChange(plan.copy(startBy = null)) }
