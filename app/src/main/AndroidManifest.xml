@@ -93,6 +93,7 @@
         <!-- Home-screen widget: today's unfinished tasks -->
         <receiver
             android:name=".TodoWidgetProvider"
+            android:label="@string/widget_todo_name"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -111,6 +112,7 @@
         <!-- Home-screen widget: routine tasks over the last 7 days, with the streak -->
         <receiver
             android:name=".RoutineWidgetProvider"
+            android:label="@string/widget_routine_name"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -130,6 +132,7 @@
         <!-- Home-screen widget: upcoming deadlines -->
         <receiver
             android:name=".CalendarWidgetProvider"
+            android:label="@string/widget_calendar_name"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -144,6 +147,7 @@
         <!-- Home-screen widget: small streak (2x2) -->
         <receiver
             android:name=".StreakSmallWidgetProvider"
+            android:label="@string/widget_streak_small_name"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -158,6 +162,7 @@
         <!-- Home-screen widget: small app group (2x2) -->
         <receiver
             android:name=".AppGroupSmallWidgetProvider"
+            android:label="@string/widget_app_group_small_name"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

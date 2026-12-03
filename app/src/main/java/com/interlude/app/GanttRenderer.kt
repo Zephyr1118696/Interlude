@@ -54,7 +54,7 @@ object GanttRenderer {
         val muted = WidgetTheme.muted(ctx)
         val accent = WidgetTheme.accent(ctx)
         val overC = WidgetTheme.over(ctx)
-        val soonC = WidgetTheme.soon(ctx)
+        val soonC = WidgetTheme.soonGraphic(ctx)
 
         val regular = face(ctx, R.font.inter_regular, Typeface.SANS_SERIF)
         val semibold = face(ctx, R.font.inter_semibold, Typeface.DEFAULT_BOLD)

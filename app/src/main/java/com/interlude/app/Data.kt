@@ -35,6 +35,26 @@ data class Task(
     val repeatMask: Int = Schedule.EVERY_DAY
 )
 
+/**
+ * How soon a task is wanted, for ranking inside its category: an Important or Optional task by its deadline,
+ * a routine by its time of day (a one-off routine too, so "9 AM" ranks before "6 PM"). Nothing set ranks last.
+ */
+private fun whenWanted(t: Task): Long =
+    if (t.cat == Cat.ROUTINE) Schedule.atTime(t)?.toSecondOfDay()?.toLong() ?: Long.MAX_VALUE
+    else t.due ?: Long.MAX_VALUE
+
+/**
+ * The one order every task list uses, so a task is never ranked differently in two places:
+ * unfinished before done, then Important, Routine, Optional, then the soonest deadline or routine time
+ * (none last), then oldest first.
+ */
+val taskPriorityOrder: Comparator<Task> =
+    compareBy<Task>({ it.done }, { it.cat.order }, { whenWanted(it) }, { it.id })
+
+/** True when a task in [now] is done that [before] (id to done) had as not done: the user just ticked something. */
+fun tickedSince(before: Map<Long, Boolean>, now: List<Task>): Boolean =
+    now.any { it.done && before[it.id] == false }
+
 /** A set of apps (package names) that share one daily time limit. */
 data class Group(
     val id: Long,
@@ -86,8 +106,10 @@ data class Settings(
     val sleepNights: Int = Schedule.EVERY_DAY,
     /** How long the sleep screen makes you wait before an app opens. */
     val sleepWaitSec: Int = Sleep.DEFAULT_WAIT_SEC,
-    /** Reminder screen animation style: "circle", "rect" or "pulse". */
-    val reminderAnim: String = "circle"
+    /** Reminder screen animation style: "circle", "rectangle" or "pulse". */
+    val reminderAnim: String = "circle",
+    /** How the task checkbox animates when ticked: "pop", "draw" or "subtle" (see [TickStyles]). */
+    val tickAnim: String = TICK_POP
 )
 
 data class DayRec(val label: String, val ok: Boolean)
@@ -117,6 +139,7 @@ data class AppState(
     /** First day (epoch day) routine ticks were recorded. Days before it show as blank, never "missed". 0 = not set yet. */
     val routineSince: Long = 0L,
     /** Longest run of days with every routine task done. */
+    /** Legacy: the old routine-task streak. Kept so old saves still load; nothing reads it any more. */
     val routineBest: Int = 0,
     /** The first-run setup has been finished or skipped. Saves from before save schema 2 that already hold data count as done. */
     val setupDone: Boolean = false,
@@ -242,6 +265,7 @@ fun stateToJson(s: AppState): JSONObject = JSONObject().apply {
         put("sleepWaitSec", s.settings.sleepWaitSec)
         put("keepAlive", s.settings.keepAlive)
         put("reminderAnim", s.settings.reminderAnim)
+        put("tickAnim", s.settings.tickAnim)
     })
     put("streak", JSONObject().apply {
         put("current", s.streak.current)
@@ -288,7 +312,8 @@ fun stateFromJson(o: JSONObject, onDropped: (Int) -> Unit = {}): AppState {
         wakeMin = so.optInt("wakeMin", d.wakeMin),
         sleepNights = so.optInt("sleepNights", d.sleepNights),
         sleepWaitSec = so.optInt("sleepWaitSec", d.sleepWaitSec),
-        reminderAnim = so.optString("reminderAnim", d.reminderAnim)
+        reminderAnim = so.optString("reminderAnim", d.reminderAnim),
+        tickAnim = so.optString("tickAnim", d.tickAnim)
     )
     var dropped = 0
     val tasks = (0 until ta.length()).mapNotNull {

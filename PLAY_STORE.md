@@ -69,7 +69,7 @@ What it does
 - Time checks: every 10 minutes (you choose) the window comes back and shows how long you have used the app. You wait again to keep going.
 - Limits: when the time runs out, the app closes. With strict blocking on, it stays closed until tomorrow. With it off, opening it again breaks your streak and doubles the wait.
 - Tasks: routine (repeat every day), important (with a deadline and reminder) and optional. Optional tasks add no wait.
-- Streak: a day counts if you stay within your limits. Using Freeze, which turns the pauses off for 15 to 60 minutes, resets it to 0.
+- Streak: a day counts if you stay within your limits. Using Freeze, which turns the pauses off for 15 to 60 minutes, resets it to 0. So does raising a daily limit or turning one off, and Interlude warns you first. Tasks never affect it.
 - A calendar of your deadlines, and three home-screen widgets: Tasks, Routines and Deadlines.
 - Colors: five free accents, light, dark or system.
 

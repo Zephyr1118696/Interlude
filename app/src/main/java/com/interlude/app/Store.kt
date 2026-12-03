@@ -72,14 +72,6 @@ object Store {
         }
         val since = if (s.routineSince == 0L) today else s.routineSince
         if (changed || since != s.routineSince) change { it.copy(tasks = tasks, routineSince = since) }
-        refreshRoutineBest()
-    }
-
-    /** Remembers the longest routine streak. Call after anything that can change it. */
-    private fun refreshRoutineBest() {
-        val s = _state.value
-        val now = Routine.streak(s.tasks, Routine.today(), s.routineSince)
-        if (now > s.routineBest) change { it.copy(routineBest = now) }
     }
 
     /** Whether the "check out our widgets" popup should be suppressed. */
@@ -178,7 +170,6 @@ object Store {
             s.copy(tasks = s.tasks + t, nextId = s.nextId + 1)
         }
         created?.let { Reminders.schedule(ctx, it) }
-        refreshRoutineBest()
         pokeWidgets()
     }
 
@@ -187,7 +178,6 @@ object Store {
         val today = Routine.today()
         change { s -> s.copy(tasks = s.tasks.map { if (it.id == id) it.withDone(!it.done, today) else it }) }
         taskById(id)?.let { Reminders.schedule(ctx, it); if (it.done) Reminders.dismiss(ctx, id) }
-        refreshRoutineBest()
         pokeWidgets()
     }
 
@@ -197,7 +187,6 @@ object Store {
         change { s -> s.copy(tasks = s.tasks.map { if (it.id == id) it.withDone(done, today) else it }) }
         taskById(id)?.let { Reminders.schedule(ctx, it) }
         if (done) Reminders.dismiss(ctx, id)
-        refreshRoutineBest()
         pokeWidgets()
     }
 
@@ -205,7 +194,19 @@ object Store {
         change { s -> s.copy(tasks = s.tasks.filter { it.id != id }) }
         Reminders.cancel(ctx, id)
         Reminders.dismiss(ctx, id)
-        refreshRoutineBest()
+        pokeWidgets()
+    }
+
+    /**
+     * Puts a removed task back exactly as it was, at its old position in the list (Undo after [removeTask]).
+     * Ids only ever count up, so the removed id is still free and the task keeps it.
+     */
+    fun restoreTask(ctx: Context, task: Task, index: Int) {
+        change { s ->
+            val at = index.coerceIn(0, s.tasks.size)
+            s.copy(tasks = s.tasks.toMutableList().apply { add(at, task) })
+        }
+        Reminders.schedule(ctx, task)
         pokeWidgets()
     }
 
@@ -242,7 +243,6 @@ object Store {
         Reminders.dismiss(ctx, id)
         val t = taskById(id)
         if (t != null) Reminders.schedule(ctx, t) else Reminders.cancel(ctx, id)
-        refreshRoutineBest()
         pokeWidgets()
     }
 
@@ -314,8 +314,11 @@ object Store {
         pokeWidgets()
     }
 
+    /** Changes a group's daily limit. Raising it or turning it off breaks the streak (see [StreakRules]). */
     fun setLimit(id: Long, limitMin: Int?) {
+        val before = _state.value.groups.firstOrNull { it.id == id } ?: return
         change { s -> s.copy(groups = s.groups.map { if (it.id == id) it.copy(limitMin = limitMin) else it }) }
+        if (StreakRules.limitChangeBreaks(before.limitMin, limitMin)) breakStreak(StreakRules.limitReason(before.name, limitMin))
         pokeWidgets()
     }
 
@@ -343,6 +346,7 @@ object Store {
             if (s.streak.brokenToday) s
             else s.copy(streak = s.streak.copy(current = 0, brokenToday = true, reason = reason))
         }
+        pokeWidgets()
     }
 
     fun freeze(mins: Int) {

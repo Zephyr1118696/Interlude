@@ -43,6 +43,19 @@ class PersistenceTest {
     }
 
     @Test
+    fun tickAnimationSurvivesSaveAndLoad() {
+        val s = AppState(settings = Settings(tickAnim = TICK_DRAW))
+        assertEquals(TICK_DRAW, stateFromJson(stateToJson(s)).settings.tickAnim)
+    }
+
+    @Test
+    fun aSaveFromBeforeTheTickAnimationSettingLoadsWithTheDefault() {
+        val o = stateToJson(AppState())
+        o.getJSONObject("settings").remove("tickAnim")
+        assertEquals(TICK_POP, stateFromJson(o).settings.tickAnim)
+    }
+
+    @Test
     fun aGapLongerThanTheKeptRoutineHistoryStillRollsEveryDay() {
         val start = LocalDate.of(2022, 1, 1)
         val days = Routine.KEEP.toInt() + 50

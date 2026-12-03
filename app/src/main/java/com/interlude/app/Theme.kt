@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -176,10 +177,16 @@ data class Tone(val bg: Color, val fg: Color)
 
 fun tone(kind: String, dark: Boolean): Tone = when (kind) {
     "ok" -> if (dark) Tone(Color(0xFF243329), Color(0xFFA9CDB4)) else Tone(Color(0xFFE3ECE5), Color(0xFF2F5D3E))
-    "warn" -> if (dark) Tone(Color(0xFF352E1B), Color(0xFFD2B463)) else Tone(Color(0xFFF0EAD6), Color(0xFF6E5414))
+    "warn" -> if (dark) Tone(Color(0xFF352E1B), Color(0xFFD2B463)) else Tone(Color(0xFFF0EAD6), Color(0xFF915F03))
     "bad" -> if (dark) Tone(Color(0xFF3A2622), Color(0xFFE2A99F)) else Tone(Color(0xFFF1E1DE), Color(0xFF8A3A2E))
     else -> if (dark) Tone(Color(0xFF2A2A27), Color(0xFFB4B3AC)) else Tone(Color(0xFFE8E7E1), Color(0xFF55544E))
 }
+
+/**
+ * Amber for shapes (ring segment, streak flame, Gantt bars). Shapes only need 3:1, so light mode can use a
+ * brighter gold than [tone]("warn").fg, which is the amber for text and needs 4.5:1. Dark mode uses one value.
+ */
+fun graphicWarn(dark: Boolean): Color = if (dark) Color(0xFFD2B463) else Color(0xFFB68619)
 
 /**
  * Border for things you tap or type into (unselected pills, text fields). The decorative hairline
@@ -224,7 +231,10 @@ fun linkColor(palette: PaletteDef, dark: Boolean): Color =
     if (dark) palette.dark else palette.accentLight
 
 @Composable
-fun InterludeTheme(palette: String, mode: String, font: String = "inter", content: @Composable () -> Unit) {
+fun InterludeTheme(
+    palette: String, mode: String, font: String = "inter", tickAnim: String = TICK_POP,
+    content: @Composable () -> Unit
+) {
     val p = paletteOf(palette)
     val typography = remember(font) { typographyFor(fontOf(font).family) }
     val scheme = if (isDarkMode(mode)) {
@@ -278,5 +288,8 @@ fun InterludeTheme(palette: String, mode: String, font: String = "inter", conten
             surfaceContainerHigh = surface, surfaceContainerHighest = raised
         )
     }
-    MaterialTheme(colorScheme = scheme, typography = typography, content = content)
+    MaterialTheme(colorScheme = scheme, typography = typography) {
+        // Every CheckCircle below reads the chosen tick animation from here.
+        CompositionLocalProvider(LocalTickAnim provides tickAnim, content = content)
+    }
 }

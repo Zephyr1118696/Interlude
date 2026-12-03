@@ -13,8 +13,9 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Small (2x2) home-screen widget: time used and remaining for one app group. Read-only, opens the app on tap.
- * Shows the first group when several exist.
+ * Small (2x2) home-screen widget, "App usage": a ring showing how much of today's limit is used, with the time left
+ * in the middle. Read-only, opens the app on tap. With several groups it shows the one closest to (or past) its
+ * limit, and a "+N" for the rest. See [UsageWidgetModel].
  */
 class AppGroupSmallWidgetProvider : AppWidgetProvider() {
 
@@ -58,39 +59,57 @@ class AppGroupSmallWidgetProvider : AppWidgetProvider() {
             val muted = WidgetTheme.muted(ctx)
             views.setInt(R.id.w_ag_root, "setBackgroundResource", WidgetTheme.bgRes(ctx))
 
-            try {
-                Store.init(ctx); Store.ensureDay()
-                val group = Store.state.value.groups.firstOrNull()
-                if (group == null) {
-                    views.setViewVisibility(R.id.w_ag_name, View.GONE)
-                    views.setViewVisibility(R.id.w_ag_bar, View.GONE)
-                    views.setViewVisibility(R.id.w_ag_usage, View.GONE)
-                    views.setViewVisibility(R.id.w_ag_empty, View.VISIBLE)
-                    views.setTextViewText(R.id.w_ag_empty, ctx.getString(R.string.widget_app_group_small_empty))
-                    views.setTextColor(R.id.w_ag_empty, muted)
-                } else {
-                    views.setViewVisibility(R.id.w_ag_empty, View.GONE)
-                    views.setViewVisibility(R.id.w_ag_name, View.VISIBLE)
-                    views.setViewVisibility(R.id.w_ag_bar, View.VISIBLE)
-                    views.setViewVisibility(R.id.w_ag_usage, View.VISIBLE)
-                    views.setTextViewText(R.id.w_ag_name, group.name)
-                    views.setTextColor(R.id.w_ag_name, ink)
-                    val frac = DashboardModel.usedFraction(group)
-                    val progress = ((frac ?: 0f) * 100f).toInt().coerceIn(0, 100)
-                    views.setProgressBar(R.id.w_ag_bar, 100, progress, false)
-                    val usedMin = group.usedSec / 60
-                    val text = if (group.limitMin != null) {
-                        "${usedMin} / ${group.limitMin} min"
-                    } else {
-                        "$usedMin min used"
-                    }
-                    views.setTextViewText(R.id.w_ag_usage, if (group.isOver) "Over \u00B7 $text" else text)
-                    views.setTextColor(R.id.w_ag_usage, if (group.isOver) WidgetTheme.over(ctx) else muted)
-                }
-            } catch (e: Exception) {
+            fun showEmpty() {
+                views.setViewVisibility(R.id.w_ag_name, View.GONE)
+                views.setViewVisibility(R.id.w_ag_more, View.GONE)
+                views.setViewVisibility(R.id.w_ag_ring_box, View.GONE)
+                views.setViewVisibility(R.id.w_ag_usage, View.GONE)
                 views.setViewVisibility(R.id.w_ag_empty, View.VISIBLE)
                 views.setTextViewText(R.id.w_ag_empty, ctx.getString(R.string.widget_app_group_small_empty))
                 views.setTextColor(R.id.w_ag_empty, muted)
+                views.setContentDescription(R.id.w_ag_root, ctx.getString(R.string.widget_app_group_small_empty))
+            }
+
+            try {
+                Store.init(ctx); Store.ensureDay()
+                val st = Store.state.value
+                val group = UsageWidgetModel.focusGroup(st.groups)
+                if (group == null) {
+                    showEmpty()
+                } else {
+                    val m = UsageWidgetModel.of(group, st.groups.size)
+                    views.setViewVisibility(R.id.w_ag_empty, View.GONE)
+                    views.setViewVisibility(R.id.w_ag_name, View.VISIBLE)
+                    views.setViewVisibility(R.id.w_ag_ring_box, View.VISIBLE)
+                    views.setViewVisibility(R.id.w_ag_usage, View.VISIBLE)
+
+                    views.setTextViewText(R.id.w_ag_name, m.name)
+                    views.setTextColor(R.id.w_ag_name, ink)
+                    if (m.more > 0) {
+                        views.setViewVisibility(R.id.w_ag_more, View.VISIBLE)
+                        views.setTextViewText(R.id.w_ag_more, "+${m.more}")
+                        views.setTextColor(R.id.w_ag_more, muted)
+                    } else {
+                        views.setViewVisibility(R.id.w_ag_more, View.GONE)
+                    }
+
+                    views.setImageViewBitmap(R.id.w_ag_ring, UsageRingRenderer.render(ctx, m))
+                    // Amber as you get close, red once you are over; otherwise plain text colour.
+                    val bigColor = when (m.kind) {
+                        UsageWidgetModel.Kind.OVER -> WidgetTheme.over(ctx)
+                        UsageWidgetModel.Kind.WARN -> WidgetTheme.soonText(ctx)
+                        else -> ink
+                    }
+                    views.setTextViewText(R.id.w_ag_big, m.big)
+                    views.setTextColor(R.id.w_ag_big, bigColor)
+                    views.setTextViewText(R.id.w_ag_small, m.small)
+                    views.setTextColor(R.id.w_ag_small, muted)
+                    views.setTextViewText(R.id.w_ag_usage, m.caption)
+                    views.setTextColor(R.id.w_ag_usage, muted)
+                    views.setContentDescription(R.id.w_ag_root, m.description)
+                }
+            } catch (e: Exception) {
+                showEmpty()
             }
 
             val openApp = PendingIntent.getActivity(
@@ -99,14 +118,6 @@ class AppGroupSmallWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.w_ag_root, openApp)
-
-            val refresh = PendingIntent.getBroadcast(
-                ctx, 24,
-                Intent(ctx, AppGroupSmallWidgetProvider::class.java).setAction(ACTION_REFRESH),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            // refresh on name tap too
-            views.setOnClickPendingIntent(R.id.w_ag_name, refresh)
 
             mgr.updateAppWidget(widgetId, views)
         }

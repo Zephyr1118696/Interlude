@@ -84,38 +84,6 @@ object Routine {
         }
         return Score(done, days)
     }
-
-    /**
-     * Days in a row where every routine task was done.
-     * Today counts once everything is ticked. Until then it neither adds to the streak nor breaks it.
-     * A task only counts on days it existed, so adding a new one never breaks old days.
-     */
-    fun streak(tasks: List<Task>, today: Long, since: Long): Int {
-        val routines = tasks.filter { tracked(it) }
-        if (routines.isEmpty()) return 0
-        val from = if (since == 0L) today else since
-        val first = routines.map { it to firstDay(it, from) }
-
-        // true: all done. false: something missed. null: no task existed that day.
-        fun complete(day: Long): Boolean? {
-            val active = first.filter { (t, f) -> f <= day && Schedule.occursOn(t, day) }.map { it.first }
-            return if (active.isEmpty()) null else active.all { isDone(it, day, today) }
-        }
-
-        var count = 0
-        if (complete(today) == true) count++
-        var d = today - 1
-        var guard = 0
-        while (d >= from && guard++ < KEEP) {
-            when (complete(d)) {
-                true -> count++
-                false -> break
-                null -> {}
-            }
-            d--
-        }
-        return count
-    }
 }
 
 /** Sets a task's done flag. Routine tasks also remember the day, so the widget can show the week. */

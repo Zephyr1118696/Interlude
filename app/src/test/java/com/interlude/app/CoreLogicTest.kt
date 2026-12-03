@@ -70,30 +70,6 @@ class CoreLogicTest {
     }
 
     @Test
-    fun streakCountsConsecutiveDoneDays() {
-        val today = LocalDate.of(2024, 1, 10)
-        val since = today.minusDays(2).toEpochDay()
-        val t = task(
-            done = true,
-            doneDays = listOf(today.minusDays(1).toEpochDay(), today.minusDays(2).toEpochDay()),
-            start = at(today.minusDays(2), 8)
-        )
-        assertEquals(3, Routine.streak(listOf(t), today.toEpochDay(), since))
-    }
-
-    @Test
-    fun streakStopsAtAMissedDay() {
-        val today = LocalDate.of(2024, 1, 10)
-        val since = today.minusDays(3).toEpochDay()
-        val t = task(
-            done = true,
-            doneDays = listOf(today.minusDays(1).toEpochDay()),
-            start = at(today.minusDays(3), 8)
-        )
-        assertEquals(2, Routine.streak(listOf(t), today.toEpochDay(), since))
-    }
-
-    @Test
     fun ganttDaysClampToTheAllowedRange() {
         val dayStart = at(LocalDate.of(2024, 1, 1), 0)
         assertEquals(Gantt.MIN_DAYS, Gantt.days(dayStart + 24L * 3_600_000L, dayStart))

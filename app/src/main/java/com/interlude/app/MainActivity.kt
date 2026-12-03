@@ -121,7 +121,7 @@ fun InterludeRoot(resumeTick: Int) {
         }
     }
 
-    InterludeTheme(effectivePalette(st), st.settings.mode, st.settings.font) {
+    InterludeTheme(effectivePalette(st), st.settings.mode, st.settings.font, st.settings.tickAnim) {
       CompositionLocalProvider(LocalTourTargets provides targets) {
         val c = MaterialTheme.colorScheme
         Surface(Modifier.fillMaxSize(), color = c.background) {

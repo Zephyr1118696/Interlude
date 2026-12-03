@@ -41,7 +41,7 @@ private class CalFactory(private val ctx: android.content.Context) : RemoteViews
         v.setTextViewText(R.id.w_cal_when, dueLabel(t, System.currentTimeMillis()))
         v.setTextColor(R.id.w_cal_name, WidgetTheme.ink(ctx))
         val diff = (t.due ?: 0L) - System.currentTimeMillis()
-        val whenColor = if (diff < 0) WidgetTheme.over(ctx) else if (diff < HOUR_MS) WidgetTheme.soon(ctx) else WidgetTheme.muted(ctx)
+        val whenColor = if (diff < 0) WidgetTheme.over(ctx) else if (diff < HOUR_MS) WidgetTheme.soonText(ctx) else WidgetTheme.muted(ctx)
         v.setTextColor(R.id.w_cal_when, whenColor)
         return v
     }

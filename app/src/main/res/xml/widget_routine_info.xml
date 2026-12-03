@@ -6,7 +6,7 @@
     android:targetCellHeight="3"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_routine"
-    android:previewLayout="@layout/widget_routine"
+    android:previewLayout="@layout/widget_routine_preview"
     android:widgetCategory="home_screen"
     android:resizeMode="horizontal|vertical"
     android:description="@string/widget_routine_description" />

@@ -2,6 +2,20 @@
 
 package com.interlude.app
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.paneTitle
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +71,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -81,7 +96,7 @@ internal fun Gap(h: Int) {
 }
 
 @Composable
-private fun Rule() {
+internal fun Rule() {
     Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outline))
 }
 
@@ -178,7 +193,7 @@ fun DashboardScreen(
         Gap(12)
         val ring = DashboardModel.tasks(st.tasks, now)
         // Adding time: amber on the neutral Mono theme, the theme accent otherwise.
-        val counting = if (effectivePalette(st) == "mono") tone("warn", dark).fg else c.secondary
+        val counting = if (effectivePalette(st) == "mono") graphicWarn(dark) else c.secondary
         AppCard(Modifier.tourTarget("ring")) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -284,7 +299,7 @@ fun DashboardScreen(
         Gap(24)
         SectionTitle("Streak")
         Gap(12)
-        val streakNow = DashboardModel.streakView(st, Routine.today())
+        val streakNow = DashboardModel.streakView(st)
         AppCard {
         Column(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -292,7 +307,7 @@ fun DashboardScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             painterResource(R.drawable.ic_flame), contentDescription = null,
-                            tint = if (streakNow.current > 0) tone("warn", dark).fg else c.onSurfaceVariant,
+                            tint = if (streakNow.current > 0) graphicWarn(dark) else c.onSurfaceVariant,
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(Modifier.width(6.dp))
@@ -312,9 +327,12 @@ fun DashboardScreen(
                 Text(st.streak.reason, fontSize = 12.sp, color = c.onSurfaceVariant)
             }
             Gap(8)
-            val routineUndone = st.tasks.any { it.cat == Cat.ROUTINE && Schedule.listedToday(it, now) && !it.done }
             Text(
-                if (streakNow.current == 0 || routineUndone) "Finish your routines today to keep it." else "Kept ${streakNow.current} days in a row.",
+                when {
+                    st.streak.brokenToday -> "Broken today. A new streak can start tomorrow."
+                    streakNow.current == 0 -> "Stay within your daily limits to build it."
+                    else -> "Kept ${plural(streakNow.current, "day")} in a row. Stay within your limits to keep it."
+                },
                 fontSize = 12.sp, color = c.onSurfaceVariant
             )
         }
@@ -324,7 +342,7 @@ fun DashboardScreen(
     }
 
     if (showFreeze) {
-        FreezeDialog(onDismiss = { showFreeze = false }, onConfirm = { mins -> Store.freeze(mins); showFreeze = false })
+        FreezeDialog(st.streak, onDismiss = { showFreeze = false }, onConfirm = { mins -> Store.freeze(mins); showFreeze = false })
     }
 }
 
@@ -431,6 +449,9 @@ private fun UsageBlock(g: Group, showName: Boolean) {
    Tasks
    ===================================================================== */
 
+private const val TASKS_INFO =
+    "Unfinished tasks add time to the wait. A task with a time adds it only after that time. Optional tasks add none."
+
 @Composable
 fun TasksScreen(st: AppState) {
     val ctx = LocalContext.current
@@ -438,59 +459,152 @@ fun TasksScreen(st: AppState) {
     val tc = mainTaskColors()
     val c = MaterialTheme.colorScheme
     var editing by remember { mutableStateOf<Task?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    // Ticking a task re-ranks it. The ranking waits a moment so the tick animation plays first, then rows glide.
+    val ranked = rememberPriorityOrdered(st.tasks)
+    // At very large font sizes the Add button drops its word, so the title keeps its room.
+    val compactAdd = LocalDensity.current.fontScale > 1.3f
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        ScreenTitle(
-            "Tasks",
-            "Unfinished tasks add time to the wait. A task with a time adds it only after that time. Optional tasks add none."
-        )
-        listOf(Cat.IMPORTANT, Cat.ROUTINE, Cat.OPTIONAL).forEach { cat ->
-            Gap(24)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                Text(cat.label, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = c.onBackground)
-                Spacer(Modifier.weight(1f))
-                Text(
-                    when (cat) {
-                        Cat.IMPORTANT -> "One-off. Deadline and start time optional."
-                        Cat.ROUTINE -> "Repeats. Time optional."
-                        Cat.OPTIONAL -> "One-off. Adds no wait."
-                    },
-                    fontSize = 12.sp, color = c.onSurfaceVariant, textAlign = TextAlign.End,
-                    modifier = Modifier.weight(1.4f)
-                )
+    /** Removes a task and offers Undo. Only the latest removal can be undone: a newer one replaces the banner. */
+    fun remove(t: Task) {
+        val index = st.tasks.indexOfFirst { it.id == t.id }
+        if (index < 0) return
+        Store.removeTask(ctx, t.id)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(
+                message = "Removed " + t.name,
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Long
+            )
+            if (result == SnackbarResult.ActionPerformed) Store.restoreTask(ctx, t, index)
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            // Header: never scrolls. Title takes the free room; info and Add keep a 48dp target.
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.weight(1f)) { ScreenTitle("Tasks") }
+                InfoButton(TASKS_INFO)
+                Spacer(Modifier.width(4.dp))
+                Button(
+                    onClick = { adding = true },
+                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Add a task" }
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    if (!compactAdd) {
+                        Spacer(Modifier.width(6.dp))
+                        Text("Add")
+                    }
+                }
             }
-            Gap(8)
-            val list = st.tasks.filter { it.cat == cat }.sortedWith(compareBy<Task>({ it.done }, { it.due ?: Long.MAX_VALUE }, { it.id }))
-            if (list.isEmpty()) {
-                Text("Nothing here yet. Add one below.", fontSize = 14.sp, color = c.onSurface)
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    list.forEach { t ->
-                        val edit: (() -> Unit)? = if (cat != Cat.OPTIONAL) ({ editing = t }) else null
-                        TaskRow(
-                            task = t, now = now, colors = tc,
-                            onToggle = { Store.toggleTask(ctx, t.id) },
-                            onEditDue = edit,
-                            onRemove = { Store.removeTask(ctx, t.id) }
+
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
+                listOf(Cat.IMPORTANT, Cat.ROUTINE, Cat.OPTIONAL).forEach { cat ->
+                    Gap(24)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                        Text(cat.label, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = c.onBackground)
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            when (cat) {
+                                Cat.IMPORTANT -> "One-off. Deadline and start time optional."
+                                Cat.ROUTINE -> "Repeats. Time optional."
+                                Cat.OPTIONAL -> "One-off. Adds no wait."
+                            },
+                            fontSize = 12.sp, color = c.onSurfaceVariant, textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1.4f)
                         )
+                    }
+                    Gap(8)
+                    val list = ranked.filter { it.cat == cat }
+                    if (list.isEmpty()) {
+                        Text("Nothing here yet. Tap Add to create one.", fontSize = 14.sp, color = c.onSurface)
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            list.forEach { t ->
+                                // Keyed by id: ticking re-ranks the list, and each row's tick animation and glide must stay with its task.
+                                key(t.id) {
+                                    val edit: (() -> Unit)? = if (cat != Cat.OPTIONAL) ({ editing = t }) else null
+                                    Box(Modifier.glide()) {
+                                        TaskRow(
+                                            task = t, now = now, colors = tc,
+                                            onToggle = { Store.toggleTask(ctx, t.id) },
+                                            onEditDue = edit,
+                                            onRemove = { remove(t) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
 
-        Gap(24)
-        AppCard {
-            Column {
-                Text("Add a task", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = c.onSurface)
-                Gap(8)
-                AddTaskForm(listOf(Cat.ROUTINE, Cat.IMPORTANT, Cat.OPTIONAL), mainFormColors()) { name, cat, plan ->
-                    Store.addTask(ctx, name, cat, plan.due, plan.remindMin, plan.startBy, plan.routineAt, plan.repeatMask)
+        // Undo banner at the top, over the list. The screen already sits below the status bar, so
+        // systemBarsPadding adds nothing today; it keeps the banner clear if this screen is ever moved.
+        // SnackbarHost is a live region, so TalkBack reads the message when it appears.
+        SnackbarHost(
+            hostState = snackbar,
+            modifier = Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)
+        ) { data ->
+            Snackbar(
+                action = {
+                    data.visuals.actionLabel?.let { label ->
+                        TextButton(onClick = { data.performAction() }) { Text(label) }
+                    }
                 }
+            ) {
+                // A long task name is cut short so Undo always stays on screen.
+                Text(data.visuals.message, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 
     editing?.let { t -> EditTaskDialog(t, onDismiss = { editing = null }) }
+    if (adding) {
+        AddTaskDialog(onDismiss = { adding = false }) { name, cat, plan ->
+            Store.addTask(ctx, name, cat, plan.due, plan.remindMin, plan.startBy, plan.routineAt, plan.repeatMask)
+            adding = false
+        }
+    }
+}
+
+/** Full-screen "New task" page. The form's own Add button submits; Close, Back and a tap outside all just close it. */
+@Composable
+private fun AddTaskDialog(onDismiss: () -> Unit, onAdd: (name: String, cat: Cat, plan: TaskPlan) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        BackHandler(onBack = onDismiss)
+        Surface(
+            modifier = Modifier.fillMaxSize().semantics { paneTitle = "New task" },
+            color = c.background
+        ) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "New task", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = c.onBackground,
+                        modifier = Modifier.weight(1f).semantics { heading() }
+                    )
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Filled.Close, contentDescription = "Close", tint = c.onSurfaceVariant)
+                    }
+                }
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)) {
+                    AddTaskForm(listOf(Cat.ROUTINE, Cat.IMPORTANT, Cat.OPTIONAL), mainFormColors(), onAdd)
+                }
+            }
+        }
+    }
 }
 
 /* =====================================================================
@@ -517,7 +631,7 @@ fun AppsScreen(st: AppState) {
             }
         }
         st.groups.forEach { g ->
-            GroupCard(g, onEdit = { editPage = 0; editing = g }, onEditRules = { editPage = 1; editing = g }, onDelete = { deleting = g })
+            GroupCard(g, st.streak, onEdit = { editPage = 0; editing = g }, onEditRules = { editPage = 1; editing = g }, onDelete = { deleting = g })
             Gap(8)
         }
         Gap(4)
@@ -541,7 +655,7 @@ fun AppsScreen(st: AppState) {
 }
 
 @Composable
-private fun GroupCard(g: Group, onEdit: () -> Unit, onEditRules: () -> Unit, onDelete: () -> Unit) {
+private fun GroupCard(g: Group, streak: Streak, onEdit: () -> Unit, onEditRules: () -> Unit, onDelete: () -> Unit) {
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
     AppCard {
@@ -592,7 +706,7 @@ private fun GroupCard(g: Group, onEdit: () -> Unit, onEditRules: () -> Unit, onD
             UsageBlock(g, showName = false)
             Gap(8)
             Rule()
-            LimitEditor(g)
+            LimitEditor(g, streak)
         }
     }
 }
@@ -612,21 +726,48 @@ private fun groupRulesLine(g: Group): String {
     return parts.joinToString(" \u00b7 ")
 }
 
+/** A limit change waiting for the user to confirm that it breaks their streak. [to] null means "turn it off". */
+private class LimitChange(val to: Int?)
+
+/**
+ * The daily limit switch and steppers. Raising the limit or turning it off breaks the streak, so the first such
+ * change of the day asks first. Lowering it, switching it on, and any change once today is already broken just apply.
+ */
 @Composable
-private fun LimitEditor(g: Group) {
+private fun LimitEditor(g: Group, streak: Streak) {
     val limit = g.limitMin
+    var pending by remember { mutableStateOf<LimitChange?>(null) }
+    val request: (Int?) -> Unit = { to ->
+        if (to != limit) {
+            if (StreakRules.limitChangeBreaks(limit, to) && StreakRules.canStillBreak(streak)) pending = LimitChange(to)
+            else Store.setLimit(g.id, to)
+        }
+    }
     SwitchRow(
         "Daily time limit",
-        if (limit != null) "Limit: ${fmtHM(limit * 60L)} a day." else "No limit. Time is still counted.",
+        if (limit != null) "Limit: ${fmtHM(limit * 60L)} a day. Raising it or turning it off breaks your streak."
+        else "No limit. Time is still counted.",
         limit != null
-    ) { on -> Store.setLimit(g.id, if (on) 60 else null) }
+    ) { on -> request(if (on) 60 else null) }
     if (limit != null) {
         StepperRow("Hours", "", "${limit / 60} h",
-            onMinus = { Store.setLimit(g.id, clampLimit(limit - 60)) },
-            onPlus = { Store.setLimit(g.id, clampLimit(limit + 60)) })
+            onMinus = { request(clampLimit(limit - 60)) },
+            onPlus = { request(clampLimit(limit + 60)) })
         StepperRow("Minutes", "", "${limit % 60} min",
-            onMinus = { Store.setLimit(g.id, clampLimit(limit - 5)) },
-            onPlus = { Store.setLimit(g.id, clampLimit(limit + 5)) })
+            onMinus = { request(clampLimit(limit - 5)) },
+            onPlus = { request(clampLimit(limit + 5)) })
+    }
+    pending?.let { change ->
+        val off = change.to == null
+        StreakWarningDialog(
+            title = if (off) "Turn off the daily limit?" else "Raise the daily limit?",
+            what = if (off || limit == null) "${g.name} will have no daily limit."
+            else "${g.name} would go from ${fmtHM(limit * 60L)} to ${fmtHM(change.to!! * 60L)} a day.",
+            streak = streak,
+            confirmLabel = if (off) "Turn off" else "Raise limit",
+            onDismiss = { pending = null },
+            onConfirm = { Store.setLimit(g.id, change.to); pending = null }
+        )
     }
 }
 
@@ -871,8 +1012,11 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit, on
         // Explanations hide behind the (i) beside a title instead of sitting under it.
         // The wait rules (base wait, time per task, time check, strict) live on each group, not here.
         CollapsibleSection("Look") {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppCard {
                 Column {
+                    Text("Theme", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                    Gap(12)
                     Text("Accent color", fontSize = 14.sp, color = c.onSurfaceVariant)
                     Gap(8)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -914,16 +1058,21 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit, on
                     )
                     Gap(4)
                     FontDropdown(s.font) { id -> Store.setSettings { it.copy(font = id) } }
-                    Gap(16)
-                    SubLabel("Reminder animation", "How the pause reminder appears.")
-                    Gap(4)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("circle" to "Circle", "rectangle" to "Rectangle", "pulse" to "Pulse").forEach { (id, label) ->
-                            Pill(label, s.reminderAnim == id, mainPillColors()) { Store.setSettings { it.copy(reminderAnim = id) } }
-                        }
-                    }
                 }
             }
+            AppCard {
+                Column {
+                    Text("Animations", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                    Gap(12)
+                    AnimationSettings(
+                        tickAnim = s.tickAnim,
+                        reminderAnim = s.reminderAnim,
+                        onTick = { id -> Store.setSettings { it.copy(tickAnim = id) } },
+                        onReminder = { id -> Store.setSettings { it.copy(reminderAnim = id) } }
+                    )
+                }
+            }
+          }
         }
 
         Gap(8)
@@ -1055,7 +1204,7 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit, on
                             val limit = g.limitMin?.let { fmtHM(it * 60L) + " a day" } ?: "no limit"
                             add(g.name to "${fmtSec(st.rawWaitSec(g))} wait \u00b7 $limit" + (if (g.strict) " \u00b7 blocked when time runs out" else ""))
                         }
-                        add("Freeze" to "streak resets")
+                        add("Streak" to "breaks if you go over, freeze, or raise or turn off a limit")
                     }
                     rows.forEachIndexed { i, (k, v) ->
                         if (i > 0) Rule()

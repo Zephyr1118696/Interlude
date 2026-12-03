@@ -4,6 +4,7 @@ package com.interlude.app
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 
 /** Widgets can't use Jetpack Compose, so their colors live here as plain values. Same palette as the app. */
 object WidgetTheme {
@@ -28,8 +29,6 @@ object WidgetTheme {
     private val mutedLight = Color.parseColor("#6B6A64")
     private val overDark = Color.parseColor("#E39A90")
     private val overLight = Color.parseColor("#A13B30")
-    private val soonDark = Color.parseColor("#D2B463")
-    private val soonLight = Color.parseColor("#6E5414")
 
     fun ink(ctx: Context): Int = if (isNight(ctx)) inkDark else inkLight
 
@@ -37,7 +36,11 @@ object WidgetTheme {
 
     fun over(ctx: Context): Int = if (isNight(ctx)) overDark else overLight
 
-    fun soon(ctx: Context): Int = if (isNight(ctx)) soonDark else soonLight
+    /** Amber for text (time labels). The values live in Theme.kt so the app and widgets cannot drift apart. */
+    fun soonText(ctx: Context): Int = tone("warn", isNight(ctx)).fg.toArgb()
+
+    /** Amber for shapes (Gantt bars). */
+    fun soonGraphic(ctx: Context): Int = graphicWarn(isNight(ctx)).toArgb()
 
     private val accentLight = mapOf(
         "mono" to "#55534E",

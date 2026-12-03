@@ -135,6 +135,19 @@ private const val REMINDER_MS = 3000
  */
 @Composable
 private fun ReminderStage(text: String, style: String, onDone: () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().systemBarsPadding().padding(24.dp)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Continue") { onDone() },
+        contentAlignment = Alignment.Center
+    ) { ReminderCard(text, style, onDone) }
+}
+
+/**
+ * The reminder card and its animation, without the full-screen frame, so Settings can show the same thing as a preview.
+ * Runs once from the start; [onDone] is called when its time is up. Create it afresh (with a new key) to replay it.
+ */
+@Composable
+fun ReminderCard(text: String, style: String, onDone: () -> Unit) {
     val c = MaterialTheme.colorScheme
     // The launcher icon is white on dark. Swap it on a light card, where white would be invisible.
     val iconRes = if (isDarkColors()) R.drawable.ic_launcher_foreground else R.drawable.ic_launcher_foreground_inverse
@@ -160,57 +173,51 @@ private fun ReminderStage(text: String, style: String, onDone: () -> Unit) {
         delay(REMINDER_MS.toLong() - 500)
         onDone()
     }
-    Box(
-        Modifier.fillMaxSize().systemBarsPadding().padding(24.dp)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Continue") { onDone() },
-        contentAlignment = Alignment.Center
-    ) {
-        if (style == "rectangle") {
-            Column(
-                Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(c.background)
-                    .border(1.dp, c.outline, shape).padding(28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.res.painterResource(iconRes),
-                    contentDescription = null,
-                    modifier = Modifier.size(72.dp).clip(androidx.compose.foundation.shape.CircleShape).rotate(spin)
-                )
-                AnimatedVisibility(visible = showContent, enter = fadeIn(tween(400)) + androidx.compose.animation.expandVertically(tween(400))) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Spacer(Modifier.height(16.dp))
-                        Text(text, fontSize = 22.sp, fontWeight = FontWeight.Medium, color = c.onSurface, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(20.dp))
-                        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(c.outline)) {
-                            Box(Modifier.fillMaxWidth(left).fillMaxHeight().background(c.primary))
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text("Tap to continue", fontSize = 12.sp, color = c.onSurfaceVariant)
+    if (style == "rectangle") {
+        Column(
+            Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(c.background)
+                .border(1.dp, c.outline, shape).padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(72.dp).clip(androidx.compose.foundation.shape.CircleShape).rotate(spin)
+            )
+            AnimatedVisibility(visible = showContent, enter = fadeIn(tween(400)) + androidx.compose.animation.expandVertically(tween(400))) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(text, fontSize = 22.sp, fontWeight = FontWeight.Medium, color = c.onSurface, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(20.dp))
+                    Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(c.outline)) {
+                        Box(Modifier.fillMaxWidth(left).fillMaxHeight().background(c.primary))
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Tap to continue", fontSize = 12.sp, color = c.onSurfaceVariant)
                 }
             }
-        } else {
-            Column(
-                Modifier.width(cardWidth).clip(cardShape).background(c.background)
-                    .border(1.dp, c.outline, cardShape).padding(28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.res.painterResource(iconRes),
-                    contentDescription = null,
-                    modifier = Modifier.size(if (expanded) 72.dp else 96.dp).clip(androidx.compose.foundation.shape.CircleShape).rotate(spin).scale(pulse)
-                )
-                AnimatedVisibility(visible = expanded, enter = fadeIn(tween(300)) + androidx.compose.animation.expandVertically(tween(300))) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Spacer(Modifier.height(16.dp))
-                        Text(text, fontSize = 22.sp, fontWeight = FontWeight.Medium, color = c.onSurface, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(20.dp))
-                        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(c.outline)) {
-                            Box(Modifier.fillMaxWidth(left).fillMaxHeight().background(c.primary))
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text("Tap to continue", fontSize = 12.sp, color = c.onSurfaceVariant)
+        }
+    } else {
+        Column(
+            Modifier.width(cardWidth).clip(cardShape).background(c.background)
+                .border(1.dp, c.outline, cardShape).padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(if (expanded) 72.dp else 96.dp).clip(androidx.compose.foundation.shape.CircleShape).rotate(spin).scale(pulse)
+            )
+            AnimatedVisibility(visible = expanded, enter = fadeIn(tween(300)) + androidx.compose.animation.expandVertically(tween(300))) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(text, fontSize = 22.sp, fontWeight = FontWeight.Medium, color = c.onSurface, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(20.dp))
+                    Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(c.outline)) {
+                        Box(Modifier.fillMaxWidth(left).fillMaxHeight().background(c.primary))
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Tap to continue", fontSize = 12.sp, color = c.onSurfaceVariant)
                 }
             }
         }
@@ -468,22 +475,25 @@ private fun FloatingCard(
                                 fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface
                             )
                             Spacer(Modifier.height(12.dp))
-                            val order = compareBy<Task>({ it.cat.order }, { it.due ?: Long.MAX_VALUE }, { it.id })
-                            val list = listedTasks.filter { !it.done }.sortedWith(order) + listedTasks.filter { it.done }.sortedWith(order)
+                            val list = rememberPriorityOrdered(listedTasks)
                             if (list.isEmpty()) {
                                 Text("With no tasks, the wait is just the base time.", fontSize = 14.sp, color = c.onSurfaceVariant)
                             } else {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     list.take(6).forEach { t ->
-                                        TaskRow(
-                                            task = t, now = now, colors = mainTaskColors(),
-                                            onToggle = { Store.toggleTask(ctx, t.id) },
-                                            note = when {
-                                                t.done -> null
-                                                t.cat == Cat.OPTIONAL -> null
-                                                else -> Schedule.countsFrom(t, openedAt)?.let { "Adds time from " + fmtAbs(it, openedAt) }
+                                        key(t.id) {
+                                            Box(Modifier.glide()) {
+                                                TaskRow(
+                                                    task = t, now = now, colors = mainTaskColors(),
+                                                    onToggle = { Store.toggleTask(ctx, t.id) },
+                                                    note = when {
+                                                        t.done -> null
+                                                        t.cat == Cat.OPTIONAL -> null
+                                                        else -> Schedule.countsFrom(t, openedAt)?.let { "Adds time from " + fmtAbs(it, openedAt) }
+                                                    }
+                                                )
                                             }
-                                        )
+                                        }
                                     }
                                 }
                                 if (list.size > 6) {
@@ -584,6 +594,6 @@ private fun FloatingCard(
     }
 
     if (showFreeze) {
-        FreezeDialog(onDismiss = { showFreeze = false }, onConfirm = { mins -> showFreeze = false; onFrozen(mins) })
+        FreezeDialog(st.streak, onDismiss = { showFreeze = false }, onConfirm = { mins -> showFreeze = false; onFrozen(mins) })
     }
 }

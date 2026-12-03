@@ -37,4 +37,36 @@ class ThemeTest {
             }
         }
     }
+
+    @Test
+    fun textAmberReadableOnEveryLightAndDarkSurface() {
+        val light = tone("warn", false)
+        listOf(Color.White, Color(0xFFF7F5F0), light.bg).forEach { bg ->
+            val r = contrast(light.fg, bg)
+            assertTrue("light text amber on $bg is $r", r >= 4.5)
+        }
+        val dark = tone("warn", true)
+        listOf(Color(0xFF131312), Color(0xFF232321), dark.bg).forEach { bg ->
+            val r = contrast(dark.fg, bg)
+            assertTrue("dark text amber on $bg is $r", r >= 4.5)
+        }
+    }
+
+    @Test
+    fun graphicAmberVisibleOnPageAndCardSurfaces() {
+        listOf(Color.White, Color(0xFFF7F5F0)).forEach { bg ->
+            val r = contrast(graphicWarn(false), bg)
+            assertTrue("light graphic amber on $bg is $r", r >= 3.0)
+        }
+        listOf(Color(0xFF131312), Color(0xFF232321)).forEach { bg ->
+            val r = contrast(graphicWarn(true), bg)
+            assertTrue("dark graphic amber on $bg is $r", r >= 3.0)
+        }
+    }
+
+    @Test
+    fun darkAmberIsUnchanged() {
+        assertTrue(tone("warn", true).fg == Color(0xFFD2B463))
+        assertTrue(graphicWarn(true) == Color(0xFFD2B463))
+    }
 }

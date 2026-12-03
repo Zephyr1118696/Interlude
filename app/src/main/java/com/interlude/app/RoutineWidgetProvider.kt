@@ -17,7 +17,7 @@ import java.util.Locale
 
 /**
  * Home-screen widget: one row per routine task, the last 7 days as circles (today on the right),
- * the routine streak in the header, and tap-to-tick on today's circle.
+ * and tap-to-tick on today's circle. (Routines have no streak: the streak is about app usage.)
  * The rows are built by [RoutineRemoteViewsService], since a widget can't use Compose.
  */
 class RoutineWidgetProvider : AppWidgetProvider() {
@@ -49,20 +49,15 @@ class RoutineWidgetProvider : AppWidgetProvider() {
             val today = Routine.today()
             // Today's progress counts the habits that come up today.
             val routines = Routine.dueToday(st.tasks, today)
-            val current = Routine.streak(st.tasks, today, st.routineSince)
-            val best = maxOf(st.routineBest, current)
 
             val ink = WidgetTheme.ink(ctx)
             val muted = WidgetTheme.muted(ctx)
             views.setInt(R.id.w_rt_root, "setBackgroundResource", WidgetTheme.bgRes(ctx))
             views.setTextColor(R.id.w_rt_title, ink)
-            views.setTextColor(R.id.w_rt_streak, ink)
+            views.setTextColor(R.id.w_rt_streak, muted)
             views.setTextColor(R.id.w_rt_today_label, muted)
             views.setTextColor(R.id.w_rt_today, ink)
             views.setTextColor(R.id.w_rt_empty, muted)
-            views.setInt(R.id.w_rt_flame, "setColorFilter", WidgetTheme.accent(ctx))
-
-            views.setTextViewText(R.id.w_rt_streak, "$current day streak \u00B7 Best $best")
             views.setTextViewText(R.id.w_rt_today, if (routines.isEmpty()) "" else "${routines.count { it.done }} of ${routines.size}")
 
             // Weekday labels, oldest on the left. Today (last) is bold in the layout.

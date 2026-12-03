@@ -57,8 +57,7 @@ class StreakSmallWidgetProvider : AppWidgetProvider() {
             try {
                 Store.init(ctx); Store.ensureDay()
                 val st = Store.state.value
-                val today = Routine.today()
-                val sv = DashboardModel.streakView(st, today)
+                val sv = DashboardModel.streakView(st)
                 views.setTextViewText(R.id.w_ss_count, sv.current.toString())
                 views.setTextViewText(R.id.w_ss_best, "Best ${sv.best}")
                 views.setInt(R.id.w_ss_flame, "setColorFilter", if (sv.current == 0) Color.parseColor("#7A7A7A") else Color.parseColor("#E87524"))

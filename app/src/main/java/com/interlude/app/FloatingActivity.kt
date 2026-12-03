@@ -44,7 +44,7 @@ class FloatingActivity : ComponentActivity() {
 
         setContent {
             val st by Store.state.collectAsState()
-            InterludeTheme(effectivePalette(st), st.settings.mode, st.settings.font) {
+            InterludeTheme(effectivePalette(st), st.settings.mode, st.settings.font, st.settings.tickAnim) {
                 FloatingRoot(
                     p = params.value,
                     st = st,

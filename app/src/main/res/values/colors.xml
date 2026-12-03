@@ -1,3 +1,16 @@
 <resources>
     <color name="ic_launcher_background">#212121</color>
+
+    <!-- Static widget previews (the launcher's widget picker). Same palette as WidgetTheme; values-night has the dark set. -->
+    <color name="widget_preview_bg">#FFFFFF</color>
+    <color name="widget_preview_stroke">#DDDAD2</color>
+    <color name="widget_preview_row">#F6F5F1</color>
+    <color name="widget_preview_ink">#1D1D1B</color>
+    <color name="widget_preview_muted">#6B6A64</color>
+    <color name="widget_preview_faint">#8055534E</color>
+    <color name="widget_preview_accent">#55534E</color>
+    <color name="widget_preview_track">#D9D5CB</color>
+    <color name="widget_preview_grid">#DDDAD2</color>
+    <color name="widget_preview_flame">#E87524</color>
+    <color name="widget_preview_flame_hole">#FFEB3B</color>
 </resources>

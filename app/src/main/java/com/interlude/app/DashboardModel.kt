@@ -29,7 +29,7 @@ object DashboardModel {
         val segments: List<Seg>,
         val done: Int,
         val total: Int,
-        /** The tasks adding time right now, in list order. */
+        /** The tasks adding time right now, most important first (see [taskPriorityOrder]). */
         val counting: List<Task>,
         val later: Int,
         val optionalDone: Int,
@@ -46,7 +46,7 @@ object DashboardModel {
         val optional = today.filter { it.cat == Cat.OPTIONAL }
         val real = today.filter { it.cat != Cat.OPTIONAL }
         val done = real.count { it.done }
-        val counting = real.filter { Schedule.counts(it, nowMs) }
+        val counting = real.filter { Schedule.counts(it, nowMs) }.sortedWith(taskPriorityOrder)
         val later = real.size - done - counting.size
         val segments = List(done) { Seg.DONE } + List(counting.size) { Seg.COUNTING } + List(later) { Seg.LATER }
         return Tasks(segments, done, real.size, counting, later, optional.count { it.done }, optional.size)
@@ -59,14 +59,10 @@ object DashboardModel {
     class StreakView(val current: Int, val best: Int)
 
     /**
-     * The streak number the Dashboard shows. Same rule as the Routines widget: days in a row with every routine done.
-     * With no routines to count, it falls back to the days-without-breaking counter.
+     * The streak the Dashboard and the Streak widget show: days in a row spent within the limits you set
+     * (see [StreakRules]). Tasks and routines have no part in it.
      */
-    fun streakView(st: AppState, today: Long): StreakView {
-        if (st.tasks.none { Routine.tracked(it) }) return StreakView(st.streak.current, st.streak.best)
-        val now = Routine.streak(st.tasks, today, st.routineSince)
-        return StreakView(now, maxOf(st.routineBest, now))
-    }
+    fun streakView(st: AppState): StreakView = StreakView(st.streak.current, st.streak.best)
 
     enum class Day { OK, MISSED, TODAY_ON_TRACK, TODAY_BROKEN }
 

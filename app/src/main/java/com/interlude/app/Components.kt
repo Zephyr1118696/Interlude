@@ -9,6 +9,33 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.text.format.DateFormat
+import android.animation.ValueAnimator
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.composed
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineStart
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalView
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -45,6 +72,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -484,18 +512,130 @@ data class TaskColors(
 @Composable
 fun mainTaskColors(): TaskColors {
     val c = MaterialTheme.colorScheme
-    val soon = if (isDarkColors()) Color(0xFFD2B463) else Color(0xFF6E5414)
+    val soon = tone("warn", isDarkColors()).fg
     return TaskColors(c.onSurface, c.onSurfaceVariant, c.surface, c.outline, linkColor(), soon, c.error)
 }
 
+/* ---------- Tick animation: what a checkbox does when you tick it ---------- */
+
+const val TICK_POP = "pop"
+const val TICK_DRAW = "draw"
+const val TICK_SUBTLE = "subtle"
+
+class TickStyle(val id: String, val label: String, val note: String)
+
+/** The choices in Settings > Look. The ids are what is saved. An unknown saved id behaves like [TICK_POP]. */
+val TickStyles = listOf(
+    TickStyle(TICK_POP, "Burst", "Spark burst"),
+    TickStyle(TICK_DRAW, "Draw", "Draws itself"),
+    TickStyle(TICK_SUBTLE, "Calm", "Soft ripple")
+)
+
+/** The tick animation the user chose. Set once in [InterludeTheme], read by every [CheckCircle]. */
+val LocalTickAnim = compositionLocalOf { TICK_POP }
+
+/**
+ * How long a list keeps a just-ticked row where it is, so the reward can mostly play before the row glides to its
+ * new rank. Zero when the phone has animations off. Each style is as long as its own animation.
+ */
+fun tickHoldMs(style: String): Int = when {
+    !ValueAnimator.areAnimatorsEnabled() -> 0
+    style == TICK_DRAW -> 560
+    style == TICK_SUBTLE -> 420
+    else -> 520
+}
+
+private val TickOvershoot = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
+
+/**
+ * A round tick box. What happens when you tick it depends on [style] (by default the one chosen in Settings):
+ * - burst: a springy pop, one ring and a ring of small sparks (every other one gold), with the tick popping in;
+ * - draw: a line sweeps round the circle, the circle fills from the middle, the tick draws itself, then a small bounce and ripple;
+ * - calm: the circle fills from the middle, the tick fades in, and two soft ripples spread out.
+ * Ticking also gives a light tap on the phone, if the phone's touch feedback is on. Unticking just shrinks away.
+ * Nothing plays when the box first appears, and nothing moves when the system has animations off.
+ * The 48dp target and the TalkBack checkbox role are the same for all three. The effects are only drawn, they take no taps.
+ */
 @Composable
-fun CheckCircle(done: Boolean, ring: Color, label: String, onClick: () -> Unit) {
-    val accent = MaterialTheme.colorScheme.primary
+fun CheckCircle(done: Boolean, ring: Color, label: String, style: String = LocalTickAnim.current, onClick: () -> Unit) {
+    val kind = if (style == TICK_DRAW || style == TICK_SUBTLE) style else TICK_POP
+    val c = MaterialTheme.colorScheme
+    val accent = c.primary
+    val onAccent = c.onPrimary
+    val gold = graphicWarn(isDarkColors())
+    val view = LocalView.current
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.82f else 1f, androidx.compose.animation.core.tween(140), label = "pulse")
-    val bg = androidx.compose.animation.animateColorAsState(if (done) accent else Color.Transparent, androidx.compose.animation.core.tween(150), label = "checkbg")
-    // The circle stays 30dp; the toggleable box around it is 48dp so it is easy to hit, and TalkBack hears a checkbox.
+    val d = if (ValueAnimator.areAnimatorsEnabled()) 1 else 0 // 0 = animations off: the press squeeze is instant too
+    val press by animateFloatAsState(if (pressed) 0.82f else 1f, tween(140 * d), label = "pulse")
+
+    // Everything on screen is drawn from these, so one tick can be a whole little sequence.
+    val fill = remember { Animatable(if (done) 1f else 0f) }   // circle filled from the middle
+    val tick = remember { Animatable(if (done) 1f else 0f) }   // the tick mark
+    val fx = remember { Animatable(0f) }                       // burst: ring and sparks. draw: the sweep round the circle
+    val ripple = remember { Animatable(0f) }                   // draw: one ripple. calm: two
+    val pop = remember { Animatable(1f) }                      // size of the circle itself
+
+    // The value last seen starts equal to [done], so the first composition never counts as a tick.
+    var wasDone by remember { mutableStateOf(done) }
+    LaunchedEffect(done) {
+        val ticked = done && !wasDone
+        wasDone = done
+        // Clear anything half-finished, so a quick tick-untick-tick leaves nothing stuck on screen.
+        pop.snapTo(1f); fx.snapTo(0f); ripple.snapTo(0f)
+        if (ticked) {
+            view.performHapticFeedback(
+                if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.KEYBOARD_TAP
+            )
+        }
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            fill.snapTo(if (done) 1f else 0f); tick.snapTo(if (done) 1f else 0f)
+            return@LaunchedEffect
+        }
+        if (!done) { // unticking: shrink away, nothing fancy
+            launch { fill.animateTo(0f, tween(130, easing = FastOutSlowInEasing)) }
+            tick.animateTo(0f, tween(110))
+            return@LaunchedEffect
+        }
+        if (!ticked) { // already done when it first appeared
+            fill.snapTo(1f); tick.snapTo(1f)
+            return@LaunchedEffect
+        }
+        fill.snapTo(0f); tick.snapTo(0f)
+        when (kind) {
+            TICK_DRAW -> {
+                launch { fx.animateTo(1f, tween(220, easing = FastOutSlowInEasing)) }
+                launch { delay(150); fill.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+                launch { delay(290); tick.animateTo(1f, tween(230, easing = FastOutSlowInEasing)) }
+                launch {
+                    delay(330)
+                    pop.animateTo(1.12f, tween(80))
+                    pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 400f))
+                }
+                ripple.animateTo(1f, tween(380, delayMillis = 330, easing = LinearOutSlowInEasing))
+            }
+            TICK_SUBTLE -> {
+                launch { fill.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+                launch { delay(90); tick.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+                launch {
+                    pop.animateTo(1.07f, tween(120))
+                    pop.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 300f))
+                }
+                ripple.animateTo(1f, tween(520, easing = LinearOutSlowInEasing))
+            }
+            else -> {
+                launch { fill.animateTo(1f, tween(110, easing = FastOutSlowInEasing)) }
+                launch { delay(60); tick.animateTo(1f, tween(170, easing = TickOvershoot)) }
+                launch {
+                    pop.animateTo(1.25f, tween(90, easing = FastOutSlowInEasing))
+                    pop.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = 420f))
+                }
+                fx.animateTo(1f, tween(480, easing = LinearOutSlowInEasing))
+            }
+        }
+    }
+
+    // The circle is 30dp; the toggleable box around it is 48dp so it is easy to hit, and TalkBack hears a checkbox.
     Box(
         Modifier.size(48.dp)
             .toggleable(
@@ -505,18 +645,166 @@ fun CheckCircle(done: Boolean, ring: Color, label: String, onClick: () -> Unit) 
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
-    Box(
-        Modifier.size(30.dp).scale(scale)
-            .clip(CircleShape)
-            .background(bg.value)
-            .border(2.dp, if (done) accent else ring, CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        androidx.compose.animation.AnimatedVisibility(visible = done, enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(150)), exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100))) {
-            Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            drawTickBox(
+                kind, ring, accent, onAccent, gold,
+                coreScale = press * pop.value, fill = fill.value, tick = tick.value, fx = fx.value, ripple = ripple.value
+            )
         }
     }
+}
+
+private fun easeOut(p: Float): Float = 1f - (1f - p) * (1f - p)
+
+/** Draws the whole tick box for one moment of its animation. All the numbers run 0 to 1 (the tick may overshoot a little). */
+private fun DrawScope.drawTickBox(
+    kind: String, ring: Color, accent: Color, onAccent: Color, gold: Color,
+    coreScale: Float, fill: Float, tick: Float, fx: Float, ripple: Float
+) {
+    val mid = center
+    val r = 15.dp.toPx()
+    val stroke = 2.dp.toPx()
+    val f = fill.coerceIn(0f, 1f)
+
+    // The circle itself: fill, outline, and the tick. This part squeezes with a press and pops.
+    withTransform({ scale(coreScale, coreScale, pivot = mid) }) {
+        if (f > 0f) drawCircle(accent, radius = r * f, center = mid)
+        if (f < 1f) drawCircle(ring.copy(alpha = ring.alpha * (1f - f)), radius = r - stroke / 2, center = mid, style = Stroke(stroke))
+        if (kind == TICK_DRAW && fx > 0f) { // the line that runs round the outline
+            val rb = r - stroke / 2
+            drawArc(
+                accent, startAngle = -90f, sweepAngle = 360f * fx.coerceIn(0f, 1f), useCenter = false,
+                topLeft = Offset(mid.x - rb, mid.y - rb), size = Size(rb * 2, rb * 2),
+                style = Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            )
+        }
+        if (tick > 0f) drawTickMark(mid, 18.dp.toPx(), onAccent, tick, trim = kind == TICK_DRAW)
     }
+
+    // Effects around the circle. They do not squeeze, and they are gone by the time they reach 1.
+    when (kind) {
+        TICK_DRAW -> if (ripple > 0f && ripple < 1f) {
+            drawCircle(
+                accent, radius = r + 10.dp.toPx() * easeOut(ripple), center = mid,
+                style = Stroke(2.dp.toPx()), alpha = 0.5f * (1f - ripple)
+            )
+        }
+        TICK_SUBTLE -> for (startAt in floatArrayOf(0f, 0.22f)) { // two ripples, the second a beat behind
+            val k = ((ripple - startAt) / (1f - startAt)).coerceIn(0f, 1f)
+            if (k > 0f && k < 1f) {
+                drawCircle(
+                    accent, radius = r + 11.dp.toPx() * easeOut(k), center = mid,
+                    style = Stroke(1.5.dp.toPx()), alpha = 0.4f * (1f - k)
+                )
+            }
+        }
+        else -> if (fx > 0f && fx < 1f) {
+            val e = easeOut(fx)
+            drawCircle(
+                accent, radius = r + 10.dp.toPx() * e, center = mid,
+                style = Stroke((3.dp.toPx() * (1f - fx)).coerceAtLeast(0.5f)), alpha = 1f - fx
+            )
+            for (i in 0 until 10) {
+                val angle = Math.toRadians(i * 36.0 + 12.0)
+                val isGold = i % 2 == 0
+                val dist = r + 4.dp.toPx() + (if (isGold) 12.dp.toPx() else 9.dp.toPx()) * e
+                val dot = (if (isGold) 2.4.dp else 1.8.dp).toPx() * (1f - fx)
+                drawCircle(
+                    if (isGold) gold else accent, radius = dot,
+                    center = Offset(mid.x + (cos(angle) * dist).toFloat(), mid.y + (sin(angle) * dist).toFloat()),
+                    alpha = 1f - fx * fx
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The tick mark in a [box]-sized square around [center]. [trim]: it is drawn from its short stroke to its long one as
+ * [progress] runs 0 to 1. Otherwise it is whole, and fades and grows in (a progress above 1 makes it overshoot).
+ */
+private fun DrawScope.drawTickMark(center: Offset, box: Float, color: Color, progress: Float, trim: Boolean) {
+    val x0 = center.x - box / 2f
+    val y0 = center.y - box / 2f
+    val whole = androidx.compose.ui.graphics.Path().apply {
+        moveTo(x0 + box * 0.18f, y0 + box * 0.54f)
+        lineTo(x0 + box * 0.42f, y0 + box * 0.76f)
+        lineTo(x0 + box * 0.84f, y0 + box * 0.28f)
+    }
+    val line = Stroke(
+        width = 2.2.dp.toPx(),
+        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        join = androidx.compose.ui.graphics.StrokeJoin.Round
+    )
+    if (trim) {
+        val part = androidx.compose.ui.graphics.Path()
+        val measure = androidx.compose.ui.graphics.PathMeasure()
+        measure.setPath(whole, false)
+        measure.getSegment(0f, measure.length * progress.coerceIn(0f, 1f), part, true)
+        drawPath(part, color, style = line)
+    } else {
+        val s = 0.55f + 0.45f * progress
+        withTransform({ scale(s, s, pivot = center) }) { drawPath(whole, color, alpha = progress.coerceIn(0f, 1f), style = line) }
+    }
+}
+
+/* ---------- Ranked lists: hold, then glide ---------- */
+
+private class PlacementMemo { var at: IntOffset? = null }
+
+/**
+ * Makes a list row slide smoothly to its new place when the list re-orders, instead of jumping.
+ * Put it on a keyed row (inside a Column). The first placement never animates. With system animations off it snaps.
+ */
+fun Modifier.glide(durationMs: Int = 420): Modifier = composed {
+    val scope = rememberCoroutineScope()
+    val memo = remember { PlacementMemo() }
+    val shift = remember { Animatable(IntOffset.Zero, IntOffset.VectorConverter) }
+    this
+        .onPlaced { coords ->
+            val p = coords.positionInParent()
+            val now = IntOffset(p.x.roundToInt(), p.y.roundToInt())
+            val before = memo.at
+            memo.at = now
+            if (before != null && before != now) {
+                // Jump back to where the row was drawn, then ease to zero: the row appears to travel to its new place.
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    if (ValueAnimator.areAnimatorsEnabled()) {
+                        shift.snapTo(shift.value + (before - now))
+                        shift.animateTo(IntOffset.Zero, tween(durationMs, easing = FastOutSlowInEasing))
+                    } else {
+                        shift.snapTo(IntOffset.Zero)
+                    }
+                }
+            }
+        }
+        .offset { shift.value }
+}
+
+/**
+ * [tasks] in priority order ([taskPriorityOrder]), with one difference: after a task is ticked, the order is held for
+ * [tickHoldMs] so the tick animation plays where the row is, and only then is the new order applied (rows move with [glide]).
+ * What each row shows is always current; only the positions wait. Adding, removing and unticking apply straight away.
+ */
+@Composable
+fun rememberPriorityOrdered(tasks: List<Task>): List<Task> {
+    val style = LocalTickAnim.current
+    var order by remember { mutableStateOf(tasks.sortedWith(taskPriorityOrder).map { it.id }) }
+    var committed by remember { mutableStateOf(tasks.associate { it.id to it.done }) }
+    LaunchedEffect(tasks) {
+        val sorted = tasks.sortedWith(taskPriorityOrder).map { it.id }
+        if (tickedSince(committed, tasks)) {
+            val hold = tickHoldMs(style)
+            if (hold > 0) delay(hold.toLong())
+        }
+        order = sorted
+        committed = tasks.associate { it.id to it.done }
+    }
+    val known = order.toHashSet()
+    // A task that was just added (or restored by Undo) goes straight to its rank, never to the end of the list.
+    if (tasks.any { it.id !in known }) return tasks.sortedWith(taskPriorityOrder)
+    val byId = tasks.associateBy { it.id }
+    return order.mapNotNull { byId[it] }
 }
 
 @Composable
@@ -543,7 +831,7 @@ fun TaskRow(
         ) {
             // A routine on a day it doesn't come up can't be ticked, and is greyed out.
             val notToday = task.cat == Cat.ROUTINE && !Schedule.listedToday(task, now)
-            CheckCircle(task.done, colors.muted, task.name, if (notToday) ({}) else onToggle)
+            CheckCircle(task.done, colors.muted, task.name, onClick = if (notToday) ({}) else onToggle)
             Spacer(Modifier.width(3.dp))
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Text(
@@ -945,29 +1233,54 @@ fun EditTaskDialog(task: Task, onDismiss: () -> Unit) {
     )
 }
 
+/**
+ * The warning shown before anything that breaks the streak. One look for all of them: what is about to happen,
+ * what the user loses (see [StreakRules.loss]), and a red confirm button. [extra] adds controls under the text.
+ */
 @Composable
-fun FreezeDialog(onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
-    var mins by remember { mutableIntStateOf(30) }
+fun StreakWarningDialog(
+    title: String,
+    what: String,
+    streak: Streak,
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    extra: (@Composable () -> Unit)? = null
+) {
+    val c = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text("Freeze interruptions?") },
+        containerColor = c.surface,
+        icon = { Icon(Icons.Filled.Warning, contentDescription = null, tint = c.error) },
+        title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    "Guarded apps open with no pause. Your streak resets to 0 and today does not count.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(15 to "15 min", 30 to "30 min", 60 to "1 hour").forEach { (m, label) ->
-                        Pill(label, mins == m, mainPillColors()) { mins = m }
-                    }
-                }
+                Text(what, color = c.onSurfaceVariant)
+                Text(StreakRules.loss(streak), color = c.onSurface, fontWeight = FontWeight.Medium)
+                extra?.invoke()
             }
         },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(mins) }) { Text("Freeze", color = MaterialTheme.colorScheme.error) }
-        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel, color = c.error) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
+}
+
+/** Freezing turns the pauses off for a while and breaks the streak, so it uses the shared streak warning. */
+@Composable
+fun FreezeDialog(streak: Streak, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+    var mins by remember { mutableIntStateOf(30) }
+    StreakWarningDialog(
+        title = "Freeze interruptions?",
+        what = "Guarded apps open with no pause while the freeze lasts.",
+        streak = streak,
+        confirmLabel = "Freeze",
+        onDismiss = onDismiss,
+        onConfirm = { onConfirm(mins) }
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(15 to "15 min", 30 to "30 min", 60 to "1 hour").forEach { (m, label) ->
+                Pill(label, mins == m, mainPillColors()) { mins = m }
+            }
+        }
+    }
 }

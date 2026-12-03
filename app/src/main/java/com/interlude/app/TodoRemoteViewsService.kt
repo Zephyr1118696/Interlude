@@ -15,10 +15,9 @@ private class TodoFactory(private val ctx: android.content.Context) : RemoteView
     override fun onCreate() {}
     override fun onDataSetChanged() {
         Store.init(ctx); Store.ensureDay()
-        val order = compareBy<Task>({ it.cat.order }, { it.due ?: Long.MAX_VALUE }, { it.id })
         val now = System.currentTimeMillis()
         // Routines that don't come up today are left off the list.
-        items = Store.state.value.tasks.filter { !it.done && Schedule.listedToday(it, now) }.sortedWith(order)
+        items = Store.state.value.tasks.filter { !it.done && Schedule.listedToday(it, now) }.sortedWith(taskPriorityOrder)
     }
     override fun onDestroy() {}
     override fun getCount(): Int = items.size
