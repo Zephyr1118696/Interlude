@@ -3,6 +3,12 @@
 package com.interlude.app
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -69,6 +75,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
@@ -88,6 +95,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -199,50 +207,21 @@ fun DashboardScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TaskRing(ring, counting, Modifier.size(128.dp))
                     Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        when {
-                            ring.total == 0 && ring.optionalTotal == 0 ->
-                                Text("Add your first task", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
-                            ring.counting.isNotEmpty() -> {
-                                Text("Adding time to your wait", fontSize = 12.sp, color = c.onSurfaceVariant)
-                                ring.counting.take(3).forEach { t ->
-                                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        CheckCircle(done = false, ring = tc.muted, label = t.name) { Store.toggleTask(ctx, t.id) }
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(t.name, fontSize = 14.sp, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                                if (ring.counting.size > 3) {
-                                    Text("+${ring.counting.size - 3} more", fontSize = 12.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
-                                }
-                            }
-                            ring.total > 0 -> Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.Check, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    if (ring.done == ring.total) "All done" else "All caught up",
-                                    fontSize = 14.sp, color = c.onSurfaceVariant
-                                )
-                            }
-                        }
-                        if (ring.optionalTotal > 0) {
-                            Text(
-                                "Optional ${ring.optionalDone}/${ring.optionalTotal}",
-                                fontSize = 12.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)
-                            )
-                        }
-                    }
-                }
-                if (ring.total > 0) {
-                    Gap(12)
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        LegendDot(c.primary, "Done")
-                        LegendDot(counting, "Adding time")
-                        LegendDot(c.outline, "Later")
-                    }
+                    RingStatus(ring, tc, Modifier.weight(1f)) { Store.toggleTask(ctx, it.id) }
                 }
                 Gap(12)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(
+                        Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (ring.total > 0) {
+                            LegendDot(c.primary, "Done")
+                            LegendDot(counting, "Adding time")
+                            LegendDot(c.outline, "Later")
+                        }
+                    }
                     TextButton(onClick = onOpenTasks) { Text("All tasks \u203a") }
                 }
             }
@@ -352,6 +331,9 @@ private fun TaskRing(t: DashboardModel.Tasks, counting: Color, modifier: Modifie
     val c = MaterialTheme.colorScheme
     val doneColor = c.primary
     val description = "${t.done} of ${t.total} tasks done" + (if (t.counting.isNotEmpty()) ", ${t.counting.size} adding time" else "")
+    // The arcs ease to their new share of the ring, so ticking a task visibly fills it up.
+    val done by animateFloatAsState(t.done.toFloat(), tween(520, easing = FastOutSlowInEasing), label = "ringDone")
+    val adding by animateFloatAsState(t.counting.size.toFloat(), tween(520, easing = FastOutSlowInEasing), label = "ringAdding")
     Box(modifier.clearAndSetSemantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val sw = 10.dp.toPx()
@@ -362,26 +344,119 @@ private fun TaskRing(t: DashboardModel.Tasks, counting: Color, modifier: Modifie
                 n == 0 -> drawArc(c.outline, -90f, 360f, false, topLeft, arc, style = Stroke(sw))
                 t.continuous -> {
                     drawArc(c.outline, -90f, 360f, false, topLeft, arc, style = Stroke(sw))
-                    val doneSweep = 360f * t.done / t.total
-                    val countSweep = 360f * t.counting.size / t.total
+                    val doneSweep = 360f * done / t.total
+                    val countSweep = 360f * adding / t.total
                     if (countSweep > 0f) drawArc(counting, -90f + doneSweep, countSweep, false, topLeft, arc, style = Stroke(sw))
                     if (doneSweep > 0f) drawArc(doneColor, -90f, doneSweep, false, topLeft, arc, style = Stroke(sw, cap = StrokeCap.Round))
                 }
                 else -> {
                     val gap = if (n == 1) 0f else 6f
                     val step = 360f / n
-                    t.segments.forEachIndexed { i, seg ->
-                        val color = when (seg) {
-                            DashboardModel.Seg.DONE -> doneColor
-                            DashboardModel.Seg.COUNTING -> counting
-                            DashboardModel.Seg.LATER -> c.outline
+                    // Done, adding and later are contiguous zones. Splitting each slot where the eased
+                    // boundaries cross it lets the colours flow into the next slot instead of snapping.
+                    val zones = listOf(
+                        Triple(0f, done, doneColor),
+                        Triple(done, done + adding, counting),
+                        Triple(done + adding, n.toFloat(), c.outline)
+                    )
+                    for (i in 0 until n) {
+                        zones.forEach { (from, to, color) ->
+                            val a = maxOf(from, i.toFloat())
+                            val b = minOf(to, i + 1f)
+                            if (b > a) {
+                                drawArc(
+                                    color,
+                                    -90f + i * step + gap / 2f + (a - i) * (step - gap),
+                                    (b - a) * (step - gap),
+                                    false, topLeft, arc, style = Stroke(sw)
+                                )
+                            }
                         }
-                        drawArc(color, -90f + i * step + gap / 2f, step - gap, false, topLeft, arc, style = Stroke(sw))
                     }
                 }
             }
         }
         Text(if (t.total == 0) "\u2013" else "${t.done}/${t.total}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
+    }
+}
+
+/**
+ * The text beside the ring. A ticked task keeps its row while the tick plays, then slides away; the model's
+ * counting list has already dropped it, so [shown] lags a moment behind.
+ */
+@Composable
+private fun RingStatus(
+    ring: DashboardModel.Tasks,
+    colors: TaskColors,
+    modifier: Modifier,
+    onToggle: (Task) -> Unit
+) {
+    val c = MaterialTheme.colorScheme
+    val style = LocalTickAnim.current
+    var shown by remember { mutableStateOf(ring.counting) }
+    var ticked by remember { mutableStateOf(emptySet<Long>()) }
+    var leaving by remember { mutableStateOf(emptySet<Long>()) }
+
+    LaunchedEffect(ring.counting) {
+        val ids = ring.counting.map { it.id }.toSet()
+        ticked = ticked - ids // an untick puts the task back before its row has left
+        leaving = leaving - ids
+        val gone = shown.filter { it.id !in ids }
+        // Only a tick waits for its animation; a row that leaves for any other reason goes straight away.
+        if (gone.none { it.id in ticked }) {
+            shown = ring.counting
+            return@LaunchedEffect
+        }
+        delay(tickHoldMs(style).toLong())
+        leaving = leaving + gone.map { it.id }
+        delay(300)
+        shown = ring.counting
+        leaving = emptySet()
+        ticked = ticked - gone.map { it.id }.toSet()
+    }
+
+    Column(modifier) {
+        when {
+            ring.total == 0 && ring.optionalTotal == 0 ->
+                Text("Add your first task", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+            shown.isNotEmpty() -> {
+                Text("Adding time to your wait", fontSize = 12.sp, color = c.onSurfaceVariant)
+                shown.take(3).forEach { t ->
+                    key(t.id) {
+                        AnimatedVisibility(
+                            visible = t.id !in leaving,
+                            exit = fadeOut(tween(180)) + shrinkVertically(tween(260))
+                        ) {
+                            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CheckCircle(done = t.id in ticked, ring = colors.muted, label = t.name) {
+                                    ticked = ticked + t.id
+                                    onToggle(t)
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text(t.name, fontSize = 14.sp, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                if (ring.counting.size > 3) {
+                    Text("+${ring.counting.size - 3} more", fontSize = 12.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+            ring.total > 0 -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Check, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (ring.done == ring.total) "All done" else "All caught up",
+                    fontSize = 14.sp, color = c.onSurfaceVariant
+                )
+            }
+        }
+        if (ring.optionalTotal > 0) {
+            Text(
+                "Optional ${ring.optionalDone}/${ring.optionalTotal}",
+                fontSize = 12.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)
+            )
+        }
     }
 }
 
