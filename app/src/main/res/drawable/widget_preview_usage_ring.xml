@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The usage ring for the picker thumbnail: a faint track and a 58% arc (35 of 60 min) from the top, clockwise. Static, no code runs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="84dp" android:height="84dp" android:viewportWidth="84" android:viewportHeight="84">
+    <path
+        android:strokeColor="@color/widget_preview_track"
+        android:strokeWidth="9"
+        android:pathData="M42,4.5 A37.5,37.5 0 1 1 42,79.5 A37.5,37.5 0 1 1 42,4.5" />
+    <path
+        android:strokeColor="@color/widget_preview_accent"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:pathData="M42,4.5 A37.5,37.5 0 1 1 23.25,74.48" />
+</vector>

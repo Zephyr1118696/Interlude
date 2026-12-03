@@ -597,7 +597,8 @@ fun TasksScreen(st: AppState) {
                         )
                     }
                     Gap(8)
-                    val list = ranked.filter { it.cat == cat }
+                    // A routine that doesn't come up today can't be ticked, so it sinks below the ones that do.
+                    val list = ranked.filter { it.cat == cat }.sortedBy { !Schedule.listedToday(it, now) }
                     if (list.isEmpty()) {
                         Text("Nothing here yet. Tap Add to create one.", fontSize = 14.sp, color = c.onSurface)
                     } else {

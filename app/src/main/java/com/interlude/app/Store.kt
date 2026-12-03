@@ -78,6 +78,11 @@ object Store {
     fun widgetsPopupDismissed(): Boolean = prefs?.getBoolean("widgets_popup_dismissed", false) ?: false
     fun setWidgetsPopupDismissed(v: Boolean) { prefs?.edit()?.putBoolean("widgets_popup_dismissed", v)?.apply() }
 
+    /** Which app group each App usage widget shows, by widget id. No entry means "the one closest to its limit". */
+    fun widgetGroup(widgetId: Int): Long? = prefs?.getLong("widget_group_$widgetId", -1L)?.takeIf { it >= 0 }
+    fun setWidgetGroup(widgetId: Int, groupId: Long) { prefs?.edit()?.putLong("widget_group_$widgetId", groupId)?.apply() }
+    fun clearWidgetGroup(widgetId: Int) { prefs?.edit()?.remove("widget_group_$widgetId")?.apply() }
+
     /** Write the current state to disk. Usage ticks skip this and call it every few seconds instead. */
     fun flush() {
         prefs?.edit()?.putString(KEY, stateToJson(_state.value).toString())?.apply()

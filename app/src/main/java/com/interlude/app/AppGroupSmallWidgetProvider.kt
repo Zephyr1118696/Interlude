@@ -14,8 +14,9 @@ import java.time.ZoneId
 
 /**
  * Small (2x2) home-screen widget, "App usage": a ring showing how much of today's limit is used, with the time left
- * in the middle. Read-only, opens the app on tap. With several groups it shows the one closest to (or past) its
- * limit, and a "+N" for the rest. See [UsageWidgetModel].
+ * in the middle. Read-only, opens the app on tap. It shows the group you chose when you added the widget
+ * (see [AppGroupWidgetConfigureActivity]), falling back to the one closest to its limit if that group is gone,
+ * and a "+N" for the rest. See [UsageWidgetModel].
  */
 class AppGroupSmallWidgetProvider : AppWidgetProvider() {
 
@@ -73,7 +74,7 @@ class AppGroupSmallWidgetProvider : AppWidgetProvider() {
             try {
                 Store.init(ctx); Store.ensureDay()
                 val st = Store.state.value
-                val group = UsageWidgetModel.focusGroup(st.groups)
+                val group = UsageWidgetModel.shownGroup(st.groups, Store.widgetGroup(widgetId))
                 if (group == null) {
                     showEmpty()
                 } else {
@@ -129,6 +130,12 @@ class AppGroupSmallWidgetProvider : AppWidgetProvider() {
 
     override fun onDisabled(ctx: Context) {
         cancelMidnight(ctx)
+    }
+
+    override fun onDeleted(ctx: Context, ids: IntArray) {
+        // The home screen hands out widget ids again, so a leftover choice would land on the next widget.
+        Store.init(ctx)
+        ids.forEach { Store.clearWidgetGroup(it) }
     }
 
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {

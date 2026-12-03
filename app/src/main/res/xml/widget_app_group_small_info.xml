@@ -6,6 +6,7 @@
     android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_app_group_small"
+    android:configure="com.interlude.app.AppGroupWidgetConfigureActivity"
     android:previewImage="@drawable/widget_app_group_small_preview_image"
     android:previewLayout="@layout/widget_app_group_small_preview"
     android:widgetCategory="home_screen"

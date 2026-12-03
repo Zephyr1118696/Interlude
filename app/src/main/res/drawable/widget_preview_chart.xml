@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static sample of the Deadlines chart for the picker. Three task rows, day lines and a "today" line. No code runs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp" android:height="106dp" android:viewportWidth="170" android:viewportHeight="106">
+    <!-- day lines -->
+    <path android:fillColor="@color/widget_preview_grid" android:pathData="M0,0h1v84h-1z M42,0h1v84h-1z M85,0h1v84h-1z M127,0h1v84h-1z M169,0h1v84h-1z" />
+    <!-- row separators -->
+    <path android:fillColor="@color/widget_preview_grid" android:pathData="M0,27.5h170v1h-170z M0,55.5h170v1h-170z M0,83.5h170v1h-170z" />
+    <!-- bars: a solid part (started) and a faded part (still to come) -->
+    <path android:fillColor="@color/widget_preview_accent" android:pathData="M4,8h46a2,2 0,0 1,2 2v4a2,2 0,0 1,-2 2h-46a2,2 0,0 1,-2 -2v-4a2,2 0,0 1,2 -2z" />
+    <path android:fillColor="@color/widget_preview_accent" android:pathData="M30,36h30a2,2 0,0 1,2 2v4a2,2 0,0 1,-2 2h-30a2,2 0,0 1,-2 -2v-4a2,2 0,0 1,2 -2z" />
+    <path android:fillColor="@color/widget_preview_faint" android:pathData="M62,36h60a2,2 0,0 1,2 2v4a2,2 0,0 1,-2 2h-60a2,2 0,0 1,-2 -2v-4a2,2 0,0 1,2 -2z" />
+    <path android:fillColor="@color/widget_preview_accent" android:pathData="M56,64h20a2,2 0,0 1,2 2v4a2,2 0,0 1,-2 2h-20a2,2 0,0 1,-2 -2v-4a2,2 0,0 1,2 -2z" />
+    <path android:fillColor="@color/widget_preview_faint" android:pathData="M78,64h70a2,2 0,0 1,2 2v4a2,2 0,0 1,-2 2h-70a2,2 0,0 1,-2 -2v-4a2,2 0,0 1,2 -2z" />
+    <!-- today -->
+    <path android:fillColor="@color/widget_preview_accent" android:pathData="M54,0h1.5v84h-1.5z" />
+    <!-- axis ticks -->
+    <path android:fillColor="@color/widget_preview_muted" android:pathData="M18,92h8v2h-8z M60,92h8v2h-8z M102,92h8v2h-8z M144,92h8v2h-8z" />
+</vector>

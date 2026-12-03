@@ -51,6 +51,15 @@
             android:theme="@style/Theme.Interlude.Floating"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Picks the group the App usage widget shows; Android starts it when the widget is added -->
+        <activity
+            android:name=".AppGroupWidgetConfigureActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- Watches which app is in front (this is the Accessibility permission) -->
         <service
             android:name=".GuardService"

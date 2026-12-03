@@ -1,20 +1,29 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 
 package com.interlude.app
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,10 +36,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,17 +51,36 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.time.temporal.WeekFields
 import java.util.Locale
+import kotlin.math.abs
+
+private val HourHeight = 64.dp
+private val HourLabelWidth = 56.dp
+
+/** Middle page of the day pager: room to swipe years either way without the page index running out. */
+private const val PAGER_MIDDLE = Int.MAX_VALUE / 2
 
 private fun Long.toLocalDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()
 
@@ -85,122 +116,287 @@ private fun DayRing(tasks: List<Task>, now: Long, selected: Boolean, modifier: M
 
 @Composable
 fun CalendarScreen(st: AppState) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val ctx = LocalContext.current
     val now = rememberNow()
     val today = remember(now) { LocalDate.now() }
-    var month by remember { mutableStateOf(YearMonth.now()) }
-    var selected by remember { mutableStateOf(today) }
-    val tc = mainTaskColors()
+    val anchor = remember { today }
+    val pager = rememberPagerState(initialPage = PAGER_MIDDLE) { Int.MAX_VALUE }
+    val selected = anchor.plusDays((pager.currentPage - PAGER_MIDDLE).toLong())
+    var month by remember { mutableStateOf(YearMonth.from(today)) }
     val c = MaterialTheme.colorScheme
     val byDay = remember(st.tasks) { deadlinesByDay(st.tasks) }
     var editing by remember { mutableStateOf<Task?>(null) }
+    val scope = rememberCoroutineScope()
+    val dayFmt = remember { DateTimeFormatter.ofPattern("EEEE, MMM d") }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        ScreenTitle("Calendar", "Deadlines from your important tasks, by day.")
-        Gap(16)
+    // The month grid follows the day the pager settles on.
+    LaunchedEffect(pager.settledPage) {
+        month = YearMonth.from(anchor.plusDays((pager.settledPage - PAGER_MIDDLE).toLong()))
+    }
 
-        AppCard {
-            Column {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { month = month.minusMonths(1) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous month", tint = c.onSurfaceVariant)
-                    }
-                    Text(
-                        month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + month.year,
-                        fontSize = 16.sp, fontWeight = FontWeight.Medium, color = c.onSurface
-                    )
-                    IconButton(onClick = { month = month.plusMonths(1) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next month", tint = c.onSurfaceVariant)
-                    }
-                }
-                Gap(4)
-                // The week starts on the phone's first day of the week (Sunday, Monday, Saturday...).
-                val weekStart = remember { WeekFields.of(Locale.getDefault()).firstDayOfWeek }
-                Row(Modifier.fillMaxWidth()) {
-                    for (d in 0..6) {
-                        val dow = DayOfWeek.of(((weekStart.value - 1 + d) % 7) + 1)
-                        Text(
-                            dow.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(1),
-                            modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            fontSize = 12.sp, color = c.onSurfaceVariant
-                        )
-                    }
-                }
-                Gap(4)
-                val first = month.atDay(1)
-                val leading = (first.dayOfWeek.value - weekStart.value + 7) % 7
-                val daysInMonth = month.lengthOfMonth()
-                val cells = leading + daysInMonth
-                val rows = (cells + 6) / 7
-                var dayNum = 1 - leading
-                for (r in 0 until rows) {
-                    Row(Modifier.fillMaxWidth()) {
-                        for (col in 0..6) {
-                            val date = if (dayNum in 1..daysInMonth) month.atDay(dayNum) else null
-                            Box(
-                                Modifier.weight(1f).aspectRatio(1f).padding(2.dp)
-                                    .clip(CircleShape)
-                                    .background(if (date == selected) c.primary else if (date == today) c.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent)
-                                    .clickable(enabled = date != null) { if (date != null) selected = date },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (date != null) {
-                                    val dayTasks = byDay[date] ?: emptyList()
-                                    if (dayTasks.isNotEmpty()) {
-                                        DayRing(dayTasks, now, date == selected, Modifier.fillMaxSize())
-                                    }
-                                    Text(
-                                        "${date.dayOfMonth}", fontSize = 14.sp,
-                                        color = if (date == selected) c.onPrimary else c.onSurface,
-                                        fontWeight = if (date == today) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                }
-                            }
-                            dayNum += 1
-                        }
-                    }
-                }
-            }
+    fun show(date: LocalDate) {
+        val target = PAGER_MIDDLE + ChronoUnit.DAYS.between(anchor, date).toInt()
+        scope.launch {
+            // A short hop slides; a far date jumps, so the pager does not fly through months of pages.
+            if (abs(target - pager.currentPage) <= 7) pager.animateScrollToPage(target) else pager.scrollToPage(target)
         }
+    }
 
-        Gap(24)
-        val label = if (selected == today) "Today" else selected.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMM d"))
-        SectionTitle(label)
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.weight(1f)) { ScreenTitle("Calendar", "Deadlines from your important tasks, by day.") }
+            TextButton(onClick = { show(today) }) { Text("Today") }
+        }
+        Gap(12)
+
+        MonthGrid(
+            month = month,
+            selected = selected,
+            today = today,
+            byDay = byDay,
+            now = now,
+            modifier = Modifier.padding(horizontal = 20.dp),
+            onPrevMonth = { month = month.minusMonths(1) },
+            onNextMonth = { month = month.plusMonths(1) },
+            onPick = { show(it) }
+        )
+
         Gap(8)
-        val list = (byDay[selected] ?: emptyList()).sortedBy { it.due }
-        if (list.isEmpty()) {
-            Text("No deadlines on this day.", fontSize = 14.sp, color = c.onSurfaceVariant)
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                list.forEach { t ->
-                    TaskRow(
-                        task = t, now = now, colors = tc,
-                        onToggle = { Store.toggleTask(ctx, t.id) },
-                        onEditDue = { editing = t }
-                    )
-                }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                selected.format(dayFmt),
+                fontSize = 20.sp, fontWeight = FontWeight.Medium, color = c.onBackground,
+                modifier = Modifier.weight(1f).semantics { heading() }
+            )
+            if (byDay[selected].isNullOrEmpty()) {
+                Text("No deadlines", fontSize = 12.sp, color = c.onSurfaceVariant)
             }
         }
+        Gap(4)
 
-        val upcoming = byDay.filterKeys { it.isAfter(today) }.toSortedMap()
-            .flatMap { (d, tasks) -> tasks.filter { !it.done }.map { d to it } }
-            .take(20)
-        if (upcoming.isNotEmpty()) {
-            Gap(24)
-            SectionTitle("Upcoming")
-            Gap(8)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                upcoming.forEach { (d, t) ->
-                    TaskRow(
-                        task = t, now = now, colors = tc,
-                        onToggle = { Store.toggleTask(ctx, t.id) },
-                        onEditDue = { editing = t }
-                    )
-                }
+        // One vertical scroll for every day page, so swiping days keeps the same hours in view.
+        val hourPx = with(LocalDensity.current) { HourHeight.roundToPx() }
+        val startHour = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).hour
+        val scroll = rememberScrollState(initial = (startHour - 1).coerceAtLeast(0) * hourPx)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 20.dp)) {
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxWidth().height(HourHeight * 24)
+            ) { page ->
+                val date = anchor.plusDays((page - PAGER_MIDDLE).toLong())
+                DayTimeline(
+                    date = date,
+                    tasks = byDay[date] ?: emptyList(),
+                    now = now,
+                    onToggle = { Store.toggleTask(ctx, it.id) },
+                    onEdit = { editing = it }
+                )
             }
         }
-        Gap(16)
     }
 
     editing?.let { t -> EditTaskDialog(t, onDismiss = { editing = null }) }
+}
+
+/** The month picker above the day timeline. Tapping a day slides the timeline to it. */
+@Composable
+private fun MonthGrid(
+    month: YearMonth,
+    selected: LocalDate,
+    today: LocalDate,
+    byDay: Map<LocalDate, List<Task>>,
+    now: Long,
+    modifier: Modifier,
+    onPrevMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onPick: (LocalDate) -> Unit
+) {
+    val c = MaterialTheme.colorScheme
+    AppCard(modifier) {
+        Column {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onPrevMonth) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous month", tint = c.onSurfaceVariant)
+                }
+                Text(
+                    month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + month.year,
+                    fontSize = 16.sp, fontWeight = FontWeight.Medium, color = c.onSurface
+                )
+                IconButton(onClick = onNextMonth) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next month", tint = c.onSurfaceVariant)
+                }
+            }
+            Gap(4)
+            // The week starts on the phone's first day of the week (Sunday, Monday, Saturday...).
+            val weekStart = remember { WeekFields.of(Locale.getDefault()).firstDayOfWeek }
+            Row(Modifier.fillMaxWidth()) {
+                for (d in 0..6) {
+                    val dow = DayOfWeek.of(((weekStart.value - 1 + d) % 7) + 1)
+                    Text(
+                        dow.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(1),
+                        modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
+                        fontSize = 12.sp, color = c.onSurfaceVariant
+                    )
+                }
+            }
+            Gap(4)
+            val first = month.atDay(1)
+            val leading = (first.dayOfWeek.value - weekStart.value + 7) % 7
+            val daysInMonth = month.lengthOfMonth()
+            val cells = leading + daysInMonth
+            val rows = (cells + 6) / 7
+            var dayNum = 1 - leading
+            for (r in 0 until rows) {
+                Row(Modifier.fillMaxWidth()) {
+                    for (col in 0..6) {
+                        val date = if (dayNum in 1..daysInMonth) month.atDay(dayNum) else null
+                        Box(
+                            Modifier.weight(1f).aspectRatio(1f).padding(2.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (date == selected) c.primary
+                                    else if (date == today) c.surfaceVariant
+                                    else Color.Transparent
+                                )
+                                .clickable(enabled = date != null) { if (date != null) onPick(date) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (date != null) {
+                                val dayTasks = byDay[date] ?: emptyList()
+                                if (dayTasks.isNotEmpty()) {
+                                    DayRing(dayTasks, now, date == selected, Modifier.fillMaxSize())
+                                }
+                                Text(
+                                    "${date.dayOfMonth}", fontSize = 14.sp,
+                                    color = if (date == selected) c.onPrimary else c.onSurface,
+                                    fontWeight = if (date == today) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
+                        }
+                        dayNum += 1
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One day of the timeblock view: hour lines, the day's deadline blocks, and the now line when it is today. */
+@Composable
+private fun DayTimeline(
+    date: LocalDate,
+    tasks: List<Task>,
+    now: Long,
+    onToggle: (Task) -> Unit,
+    onEdit: (Task) -> Unit
+) {
+    val c = MaterialTheme.colorScheme
+    val blocks = remember(tasks, date) { CalendarModel.blocks(tasks, date) }
+    val ctx = LocalContext.current
+    val is24 = remember { android.text.format.DateFormat.is24HourFormat(ctx) }
+    // Compact labels ("9 AM" / "09:00"), like a calendar's hour gutter.
+    val hourFmt = remember(is24) {
+        DateTimeFormatter.ofPattern(if (is24) "HH:mm" else "h a", Locale.getDefault())
+    }
+    val today = remember(now) { LocalDate.now() }
+    // Keep the hour gutter wide enough for the phone's font size.
+    val labelW = HourLabelWidth * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+
+    BoxWithConstraints(Modifier.fillMaxWidth().height(HourHeight * 24)) {
+        val gridWidth = maxWidth - labelW
+
+        Column {
+            repeat(24) { h ->
+                Row(Modifier.height(HourHeight)) {
+                    Text(
+                        LocalTime.of(h, 0).format(hourFmt),
+                        modifier = Modifier.width(labelW).padding(end = 8.dp),
+                        textAlign = TextAlign.End,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        color = c.onSurfaceVariant
+                    )
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(c.outlineVariant.copy(alpha = 0.55f)))
+                    }
+                }
+            }
+        }
+
+        blocks.forEach { b ->
+            val top = HourHeight * (b.startMin / 60f)
+            val h = HourHeight * ((b.endMin - b.startMin) / 60f)
+            val w = gridWidth / b.cols
+            DayBlock(
+                block = b,
+                now = now,
+                modifier = Modifier
+                    .offset(x = labelW + w * b.col + 2.dp, y = top)
+                    .width(w - 4.dp)
+                    .height(maxOf(h, 48.dp)),
+                onToggle = onToggle,
+                onEdit = onEdit
+            )
+        }
+
+        if (date == today) {
+            val local = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
+            val y = HourHeight * ((local.hour * 60 + local.minute + local.second / 60f) / 60f)
+            Box(Modifier.offset(x = labelW, y = y).width(gridWidth).height(2.dp).background(c.error))
+            Box(
+                Modifier.offset(x = labelW - 4.dp, y = y - 4.dp).size(8.dp)
+                    .clip(CircleShape).background(c.error)
+            )
+        }
+    }
+}
+
+/** A deadline on the timeline: a tinted block with its time and the same tick box used everywhere else. */
+@Composable
+private fun DayBlock(
+    block: CalendarModel.DayBlock,
+    now: Long,
+    modifier: Modifier,
+    onToggle: (Task) -> Unit,
+    onEdit: (Task) -> Unit
+) {
+    val c = MaterialTheme.colorScheme
+    val t = block.task
+    val due = t.due ?: return
+    val accent = when {
+        t.done -> c.onSurfaceVariant
+        due < now -> c.error
+        due - now < HOUR_MS -> graphicWarn(isDarkColors())
+        else -> c.primary
+    }
+    val time = remember(due) {
+        Instant.ofEpochMilli(due).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+    }
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier
+            .clip(shape)
+            .background(accent.copy(alpha = if (t.done) 0.06f else 0.13f))
+            .border(1.dp, accent.copy(alpha = 0.4f), shape)
+            .clickable(onClickLabel = "Edit " + t.name) { onEdit(t) }
+            .padding(start = 8.dp, end = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.width(3.dp).height(28.dp).clip(RoundedCornerShape(2.dp)).background(accent))
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                t.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                color = if (t.done) c.onSurfaceVariant else c.onSurface,
+                textDecoration = if (t.done) TextDecoration.LineThrough else null,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            Text("Due " + time, fontSize = 11.sp, color = c.onSurfaceVariant, maxLines = 1)
+        }
+        CheckCircle(t.done, c.onSurfaceVariant, t.name) { onToggle(t) }
+    }
 }

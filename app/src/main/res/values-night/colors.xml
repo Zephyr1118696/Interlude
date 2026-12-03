@@ -1,0 +1,13 @@
+<resources>
+    <color name="widget_preview_bg">#1C1C1A</color>
+    <color name="widget_preview_stroke">#34342F</color>
+    <color name="widget_preview_row">#2A2A27</color>
+    <color name="widget_preview_ink">#ECEBE6</color>
+    <color name="widget_preview_muted">#9A9993</color>
+    <color name="widget_preview_faint">#80AAA69C</color>
+    <color name="widget_preview_accent">#AAA69C</color>
+    <color name="widget_preview_track">#3A3A34</color>
+    <color name="widget_preview_grid">#34342F</color>
+    <color name="widget_preview_flame">#E87524</color>
+    <color name="widget_preview_flame_hole">#FFEB3B</color>
+</resources>

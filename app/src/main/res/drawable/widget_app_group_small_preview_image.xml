@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Thumbnail for the App usage widget on Android 10 and 11, which ignore previewLayout and show previewImage instead.
+    Newer Android shows widget_app_group_small_preview. This one has no text (a vector cannot hold any): two bars stand
+    in for the name and the caption. It follows light and dark through the same preview colours.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="110dp" android:height="110dp" android:viewportWidth="110" android:viewportHeight="110">
+    <!-- card -->
+    <path
+        android:fillColor="@color/widget_preview_bg"
+        android:strokeColor="@color/widget_preview_stroke"
+        android:strokeWidth="1"
+        android:pathData="M16.5,0.5 h77 a16,16 0 0 1 16,16 v77 a16,16 0 0 1 -16,16 h-77 a16,16 0 0 1 -16,-16 v-77 a16,16 0 0 1 16,-16 z" />
+    <!-- name -->
+    <path android:fillColor="@color/widget_preview_ink"
+        android:pathData="M14,13 h36 a2.5,2.5 0 0 1 2.5,2.5 v1 a2.5,2.5 0 0 1 -2.5,2.5 h-36 a2.5,2.5 0 0 1 -2.5,-2.5 v-1 a2.5,2.5 0 0 1 2.5,-2.5 z" />
+    <!-- ring: track, then 58% from the top -->
+    <path
+        android:strokeColor="@color/widget_preview_track"
+        android:strokeWidth="7"
+        android:pathData="M55,31 A24,24 0 1 1 55,79 A24,24 0 1 1 55,31" />
+    <path
+        android:strokeColor="@color/widget_preview_accent"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M55,31 A24,24 0 1 1 43,75.78" />
+    <!-- time left, as a bar -->
+    <path android:fillColor="@color/widget_preview_ink"
+        android:pathData="M45,52 h20 a2,2 0 0 1 2,2 v1 a2,2 0 0 1 -2,2 h-20 a2,2 0 0 1 -2,-2 v-1 a2,2 0 0 1 2,-2 z" />
+    <!-- caption -->
+    <path android:fillColor="@color/widget_preview_muted"
+        android:pathData="M33,92 h44 a2,2 0 0 1 2,2 v1 a2,2 0 0 1 -2,2 h-44 a2,2 0 0 1 -2,-2 v-1 a2,2 0 0 1 2,-2 z" />
+</vector>
