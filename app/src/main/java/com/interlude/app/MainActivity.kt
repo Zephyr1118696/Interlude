@@ -135,7 +135,7 @@ fun InterludeRoot(resumeTick: Int) {
             } else {
               Box(Modifier.fillMaxSize()) {
                 val tabs: List<Pair<String, ImageVector>> = listOf(
-                    "Dashboard" to Icons.Filled.Home,
+                    "Home" to Icons.Filled.Home,
                     "Tasks" to Icons.Filled.List,
                     "Calendar" to Icons.Filled.DateRange,
                     "Apps" to Icons.Filled.Lock,

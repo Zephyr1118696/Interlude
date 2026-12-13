@@ -17,7 +17,7 @@ Everything stays on your phone. Interlude has no account, no ads and no analytic
   over breaks your streak and each extra open doubles the wait.
 - **Streaks and Freeze.** A day counts at midnight. Freeze skips the pauses for a while, but it breaks your streak. So does raising a daily limit or turning one off (you get a warning first). Tasks and routines never touch the streak.
 - **Deadlines and reminders.** Important tasks can have a deadline and a reminder with Mark done and Snooze buttons.
-- **Calendar.** A month view with a ring on every day that has a deadline.
+- **Calendar.** A month view with a ring on every day that has a deadline; swipe it to change month.
 - **Five home-screen widgets:** Tasks, Routines (your last 7 days), Deadlines (a Gantt chart), plus small 2x2 Streak and App usage widgets.
 - **Themes.** Five colours for everyone (Graphite, Sage, Clay, Ochre, Rose), light or dark or follow the phone.
   Supporters also get Olive and Sand.

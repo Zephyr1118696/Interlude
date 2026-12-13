@@ -79,8 +79,13 @@ import kotlin.math.abs
 private val HourHeight = 64.dp
 private val HourLabelWidth = 56.dp
 
-/** Middle page of the day pager: room to swipe years either way without the page index running out. */
-private const val PAGER_MIDDLE = Int.MAX_VALUE / 2
+/** Pages either side of the middle page. 100 years of days/months is a lifetime of swiping, and the
+ *  count must stay finite: page * width is an Int in Compose's pager, so Int.MAX_VALUE overflows,
+ *  the pager stops filling the viewport, and it composes until the heap is gone. */
+private const val DAY_MIDDLE = 40000
+private const val DAY_PAGES = DAY_MIDDLE * 2 + 1
+private const val MONTH_MIDDLE = 1200
+private const val MONTH_PAGES = MONTH_MIDDLE * 2 + 1
 
 private fun Long.toLocalDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()
 
@@ -120,23 +125,29 @@ fun CalendarScreen(st: AppState) {
     val now = rememberNow()
     val today = remember(now) { LocalDate.now() }
     val anchor = remember { today }
-    val pager = rememberPagerState(initialPage = PAGER_MIDDLE) { Int.MAX_VALUE }
-    val selected = anchor.plusDays((pager.currentPage - PAGER_MIDDLE).toLong())
-    var month by remember { mutableStateOf(YearMonth.from(today)) }
+    val pager = rememberPagerState(initialPage = DAY_MIDDLE) { DAY_PAGES }
+    val monthPager = rememberPagerState(initialPage = MONTH_MIDDLE) { MONTH_PAGES }
+    val selected = anchor.plusDays((pager.currentPage - DAY_MIDDLE).toLong())
+    val anchorMonth = remember { YearMonth.from(anchor) }
     val c = MaterialTheme.colorScheme
     val byDay = remember(st.tasks) { deadlinesByDay(st.tasks) }
     var editing by remember { mutableStateOf<Task?>(null) }
     val scope = rememberCoroutineScope()
     val dayFmt = remember { DateTimeFormatter.ofPattern("EEEE, MMM d") }
 
-    // The month grid follows the day the pager settles on.
+    // The month grid follows the day the timeline settles on.
     LaunchedEffect(pager.settledPage) {
-        month = YearMonth.from(anchor.plusDays((pager.settledPage - PAGER_MIDDLE).toLong()))
+        val m = YearMonth.from(anchor.plusDays((pager.settledPage - DAY_MIDDLE).toLong()))
+        val target = MONTH_MIDDLE + ChronoUnit.MONTHS.between(anchorMonth, m).toInt()
+        if (monthPager.currentPage != target) monthPager.scrollToPage(target)
     }
 
     fun show(date: LocalDate) {
-        val target = PAGER_MIDDLE + ChronoUnit.DAYS.between(anchor, date).toInt()
+        val target = DAY_MIDDLE + ChronoUnit.DAYS.between(anchor, date).toInt()
+        // The grid comes back with the day: "Today" must return it even when the day is already today.
+        val monthTarget = MONTH_MIDDLE + ChronoUnit.MONTHS.between(anchorMonth, YearMonth.from(date)).toInt()
         scope.launch {
+            if (monthPager.currentPage != monthTarget) monthPager.scrollToPage(monthTarget)
             // A short hop slides; a far date jumps, so the pager does not fly through months of pages.
             if (abs(target - pager.currentPage) <= 7) pager.animateScrollToPage(target) else pager.scrollToPage(target)
         }
@@ -152,17 +163,20 @@ fun CalendarScreen(st: AppState) {
         }
         Gap(12)
 
-        MonthGrid(
-            month = month,
-            selected = selected,
-            today = today,
-            byDay = byDay,
-            now = now,
-            modifier = Modifier.padding(horizontal = 20.dp),
-            onPrevMonth = { month = month.minusMonths(1) },
-            onNextMonth = { month = month.plusMonths(1) },
-            onPick = { show(it) }
-        )
+        // The calendar itself is the pager: swipe it to change month. The arrows drive the same pager.
+        HorizontalPager(state = monthPager, modifier = Modifier.padding(horizontal = 20.dp)) { page ->
+            MonthGrid(
+                month = anchorMonth.plusMonths((page - MONTH_MIDDLE).toLong()),
+                selected = selected,
+                today = today,
+                byDay = byDay,
+                now = now,
+                modifier = Modifier.fillMaxWidth(),
+                onPrevMonth = { scope.launch { monthPager.animateScrollToPage(monthPager.currentPage - 1) } },
+                onNextMonth = { scope.launch { monthPager.animateScrollToPage(monthPager.currentPage + 1) } },
+                onPick = { show(it) }
+            )
+        }
 
         Gap(8)
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -186,7 +200,7 @@ fun CalendarScreen(st: AppState) {
                 state = pager,
                 modifier = Modifier.fillMaxWidth().height(HourHeight * 24)
             ) { page ->
-                val date = anchor.plusDays((page - PAGER_MIDDLE).toLong())
+                val date = anchor.plusDays((page - DAY_MIDDLE).toLong())
                 DayTimeline(
                     date = date,
                     tasks = byDay[date] ?: emptyList(),
