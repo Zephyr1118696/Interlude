@@ -161,9 +161,6 @@ const val DEFAULT_REMINDER = "[[default]]"
 /** What gets saved: no stray spaces at the ends, and never longer than [MAX_REMINDER]. */
 fun cleanReminder(s: String): String = s.trim().take(MAX_REMINDER).trim()
 
-/** The reminder to show for a group, or null when it has none. */
-fun Group.reminderOrNull(): String? = cleanReminder(reminder).ifEmpty { null }
-
 fun AppState.countedTasks(nowMs: Long = System.currentTimeMillis()): List<Task> = tasks.filter { Schedule.counts(it, nowMs) }
 
 fun AppState.rawWaitSec(g: Group, nowMs: Long = System.currentTimeMillis()): Int =

@@ -117,7 +117,7 @@ fun SetupFlow(perms: PermState, onRefresh: () -> Unit, onFinished: () -> Unit) {
                     onNext = { page = 3 }
                 )
                 3 -> FirmnessPage(
-                    groupsEncoded = groupsEncoded, presetId = presetId, reminder = reminder,
+                    presetId = presetId, reminder = reminder,
                     onPreset = { presetId = it },
                     onReminder = { reminder = it },
                     onSkip = { page = 5 },
@@ -314,7 +314,6 @@ private fun SetupAppPicker(installed: List<InstalledApp>, initial: Set<String>, 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FirmnessPage(
-    groupsEncoded: String,
     presetId: String,
     reminder: String,
     onPreset: (String) -> Unit,
@@ -326,7 +325,7 @@ private fun FirmnessPage(
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text("How firm do you want with your apps?", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = c.onBackground)
-            Text("You can fine-tune this later on the group's Rules page.", fontSize = 14.sp, color = c.onSurfaceVariant)
+            Text("You can fine-tune this later on the group's page.", fontSize = 14.sp, color = c.onSurfaceVariant)
             Gap(16)
             Onboarding.presets.forEach { p ->
                 val selected = presetId == p.id

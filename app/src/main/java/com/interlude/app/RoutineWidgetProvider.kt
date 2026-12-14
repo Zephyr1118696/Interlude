@@ -1,6 +1,5 @@
 package com.interlude.app
 
-import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -11,7 +10,6 @@ import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -103,34 +101,15 @@ class RoutineWidgetProvider : AppWidgetProvider() {
             mgr.updateAppWidget(widgetId, views)
         }
 
-        private fun midnightIntent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
-            ctx, 13,
-            Intent(ctx, RoutineWidgetProvider::class.java).setAction(ACTION_MIDNIGHT),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
         /**
          * Wakes the widget just after midnight so the week moves on by a day and routine tasks reset,
-         * even if nobody opens the app. Not an exact alarm, so it needs no special permission and may
-         * run a few minutes late. Alarms are lost on reboot, but the widget host sends onUpdate then.
+         * even if nobody opens the app. Alarms are lost on reboot, but the widget host sends onUpdate then.
          */
-        fun scheduleMidnight(ctx: Context) {
-            try {
-                val next = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + 30_000L
-                ctx.getSystemService(AlarmManager::class.java)
-                    .setAndAllowWhileIdle(AlarmManager.RTC, next, midnightIntent(ctx))
-            } catch (e: Exception) {
-                // Best effort. The 30-minute refresh and opening the app still move the week.
-            }
-        }
+        fun scheduleMidnight(ctx: Context) =
+            Widgets.scheduleMidnight(ctx, RoutineWidgetProvider::class.java, ACTION_MIDNIGHT, 13)
 
-        private fun cancelMidnight(ctx: Context) {
-            try {
-                ctx.getSystemService(AlarmManager::class.java).cancel(midnightIntent(ctx))
-            } catch (e: Exception) {
-                // nothing to cancel
-            }
-        }
+        private fun cancelMidnight(ctx: Context) =
+            Widgets.cancelMidnight(ctx, RoutineWidgetProvider::class.java, ACTION_MIDNIGHT, 13)
     }
 
     override fun onEnabled(ctx: Context) {
@@ -155,9 +134,8 @@ class RoutineWidgetProvider : AppWidgetProvider() {
                 val id = intent.getLongExtra(EXTRA_TASK_ID, -1L)
                 // Only routine tasks can be ticked from this widget.
                 if (Store.state.value.tasks.any { it.id == id && Routine.tracked(it) && Schedule.occursOn(it, Routine.today()) }) {
-                    Store.toggleTask(ctx, id)
+                    Store.toggleTask(ctx, id) // redraws every widget
                 }
-                updateAll(ctx)
             }
             ACTION_REFRESH -> {
                 Store.ensureDay()

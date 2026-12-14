@@ -1021,6 +1021,9 @@ fun DueEditor(draft: TaskPlan, onChange: (TaskPlan) -> Unit, colors: FormColors)
                 }
                 Pill("No reminder", draft.remindMin == null, colors.pill) { onChange(draft.copy(remindMin = null)) }
             }
+            if (draft.remindMin != null && !Perms.notificationsGranted(ctx)) {
+                Text("Notifications are off, so this reminder will not show.", fontSize = 12.sp, color = colors.muted)
+            }
         }
     }
 }
@@ -1065,6 +1068,9 @@ fun StartByEditor(plan: TaskPlan, onChange: (TaskPlan) -> Unit, colors: FormColo
         }
         plan.startBy?.let {
             Text("Start by: " + fmtAbs(it, System.currentTimeMillis()), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+            if (!Perms.notificationsGranted(ctx)) {
+                Text("Notifications are off, so this start alert will not show.", fontSize = 12.sp, color = colors.muted)
+            }
         }
     }
 }

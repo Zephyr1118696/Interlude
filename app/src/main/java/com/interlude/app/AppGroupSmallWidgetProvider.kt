@@ -1,6 +1,5 @@
 package com.interlude.app
 
-import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -9,8 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
-import java.time.LocalDate
-import java.time.ZoneId
 
 /**
  * Small (2x2) home-screen widget, "App usage": a ring showing how much of today's limit is used, with the time left
@@ -24,29 +21,11 @@ class AppGroupSmallWidgetProvider : AppWidgetProvider() {
         const val ACTION_REFRESH = "com.interlude.app.widget.APP_GROUP_SMALL_REFRESH"
         const val ACTION_MIDNIGHT = "com.interlude.app.widget.APP_GROUP_SMALL_MIDNIGHT"
 
-        private fun midnightIntent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
-            ctx, 25,
-            Intent(ctx, AppGroupSmallWidgetProvider::class.java).setAction(ACTION_MIDNIGHT),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        fun scheduleMidnight(ctx: Context) =
+            Widgets.scheduleMidnight(ctx, AppGroupSmallWidgetProvider::class.java, ACTION_MIDNIGHT, 25)
 
-        fun scheduleMidnight(ctx: Context) {
-            try {
-                val next = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + 30_000L
-                ctx.getSystemService(AlarmManager::class.java)
-                    .setAndAllowWhileIdle(AlarmManager.RTC, next, midnightIntent(ctx))
-            } catch (e: Exception) {
-                // Best effort.
-            }
-        }
-
-        private fun cancelMidnight(ctx: Context) {
-            try {
-                ctx.getSystemService(AlarmManager::class.java).cancel(midnightIntent(ctx))
-            } catch (e: Exception) {
-                // nothing to cancel
-            }
-        }
+        private fun cancelMidnight(ctx: Context) =
+            Widgets.cancelMidnight(ctx, AppGroupSmallWidgetProvider::class.java, ACTION_MIDNIGHT, 25)
 
         fun updateAll(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)

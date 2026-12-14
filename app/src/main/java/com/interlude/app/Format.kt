@@ -7,7 +7,6 @@ import java.time.format.FormatStyle
 
 const val MIN_MS = 60_000L
 const val HOUR_MS = 3_600_000L
-const val DAY_MS = 86_400_000L
 
 /** Longest a single wait can ever be, in seconds. */
 const val MAX_WAIT = 600
@@ -73,6 +72,9 @@ fun fmtAbs(ms: Long, now: Long): String {
  */
 fun isQuickReturn(unlocked: Boolean, checkinMin: Int, groupOver: Boolean, awayMs: Long): Boolean =
     unlocked && checkinMin > 0 && !groupOver && awayMs < checkinMin * 60_000L
+
+/** Wait multiplier for an over-limit open: doubles each time, capped at 2^10. */
+fun overMult(overOpens: Int): Int = 1 shl minOf(overOpens + 1, 10)
 
 fun dueLabel(t: Task, now: Long): String {
     val due = t.due ?: return ""

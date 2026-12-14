@@ -89,7 +89,6 @@ fun FloatingRoot(
         LaunchedEffect(p.launchId) { onClose() }
         return
     }
-    val ctx = LocalContext.current
     key(p.launchId) {
         // A reminder comes first on a time check only: a custom line, or the default one about
         // how long the app has been used without closing. Empty means none.

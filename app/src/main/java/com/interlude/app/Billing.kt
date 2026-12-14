@@ -57,8 +57,8 @@ object Billing {
             override fun onBillingSetupFinished(result: BillingResult) {
                 _ready.value = result.responseCode == BillingClient.BillingResponseCode.OK
                 if (_ready.value) {
-                    loadProducts(ctx)
-                    restorePending(ctx)
+                    loadProducts()
+                    restorePending()
                 }
             }
             override fun onBillingServiceDisconnected() {
@@ -67,7 +67,7 @@ object Billing {
         })
     }
 
-    private fun loadProducts(ctx: Context) {
+    private fun loadProducts() {
         val c = client ?: return
         val list = TIP_IDS.map {
             QueryProductDetailsParams.Product.newBuilder()
@@ -105,7 +105,7 @@ object Billing {
     }
 
     /** Consumable tips left over from a crash or a closed app get finished here, so they never get stuck. */
-    private fun restorePending(ctx: Context) {
+    private fun restorePending() {
         val c = client ?: return
         c.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build()) { _, purchases ->
             purchases.forEach { handlePurchase(it) }

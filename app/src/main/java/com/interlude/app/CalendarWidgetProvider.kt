@@ -1,6 +1,5 @@
 package com.interlude.app
 
-import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -11,8 +10,6 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
-import java.time.LocalDate
-import java.time.ZoneId
 
 /**
  * Home-screen widget: a Gantt chart of upcoming deadlines from important tasks. Read-only, opens the app on tap.
@@ -24,33 +21,15 @@ class CalendarWidgetProvider : AppWidgetProvider() {
         const val ACTION_REFRESH = "com.interlude.app.widget.CAL_REFRESH"
         const val ACTION_MIDNIGHT = "com.interlude.app.widget.CAL_MIDNIGHT"
 
-        private fun midnightIntent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
-            ctx, 14,
-            Intent(ctx, CalendarWidgetProvider::class.java).setAction(ACTION_MIDNIGHT),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
         /**
          * Wakes the widget just after midnight so the deadline chart starts from today even if nobody opens the app.
          * Not an exact alarm (no special permission), so it may run a few minutes late.
          */
-        fun scheduleMidnight(ctx: Context) {
-            try {
-                val next = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + 30_000L
-                ctx.getSystemService(AlarmManager::class.java)
-                    .setAndAllowWhileIdle(AlarmManager.RTC, next, midnightIntent(ctx))
-            } catch (e: Exception) {
-                // Best effort. Tapping refresh or opening the app still moves the chart.
-            }
-        }
+        fun scheduleMidnight(ctx: Context) =
+            Widgets.scheduleMidnight(ctx, CalendarWidgetProvider::class.java, ACTION_MIDNIGHT, 14)
 
-        private fun cancelMidnight(ctx: Context) {
-            try {
-                ctx.getSystemService(AlarmManager::class.java).cancel(midnightIntent(ctx))
-            } catch (e: Exception) {
-                // nothing to cancel
-            }
-        }
+        private fun cancelMidnight(ctx: Context) =
+            Widgets.cancelMidnight(ctx, CalendarWidgetProvider::class.java, ACTION_MIDNIGHT, 14)
 
         /** Space the chart cannot use: the widget's own padding and the title row, in dp. */
         private const val PAD_W = 24f

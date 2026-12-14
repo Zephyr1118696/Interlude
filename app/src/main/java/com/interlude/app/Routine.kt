@@ -59,24 +59,24 @@ object Routine {
     /** Today is read from the live "done" flag. Past days from the saved ticks. */
     fun isDone(t: Task, day: Long, today: Long): Boolean = if (day == today) t.done else day in t.doneDays
 
-    fun cell(t: Task, day: Long, today: Long, since: Long): Cell = cell(t, day, today, since, firstDay(t, since))
-
-    private fun cell(t: Task, day: Long, today: Long, since: Long, first: Long): Cell = when {
-        !tracked(t) -> Cell.BLANK
-        day < first -> Cell.BLANK
-        !Schedule.occursOn(t, day) -> Cell.BLANK // a weekday this routine doesn't come up on
-        isDone(t, day, today) -> Cell.DONE
-        day == today -> Cell.OPEN
-        else -> Cell.MISSED
+    fun cell(t: Task, day: Long, today: Long, since: Long): Cell {
+        val first = firstDay(t, since)
+        return when {
+            !tracked(t) -> Cell.BLANK
+            day < first -> Cell.BLANK
+            !Schedule.occursOn(t, day) -> Cell.BLANK // a weekday this routine doesn't come up on
+            isDone(t, day, today) -> Cell.DONE
+            day == today -> Cell.OPEN
+            else -> Cell.MISSED
+        }
     }
 
     /** Done days out of the days that counted, over the visible week. Blank days do not count. */
     fun score(t: Task, today: Long, since: Long): Score {
         var done = 0
         var days = 0
-        val first = firstDay(t, since)
         for (i in 0 until DAYS) {
-            when (cell(t, today - (DAYS - 1) + i, today, since, first)) {
+            when (cell(t, today - (DAYS - 1) + i, today, since)) {
                 Cell.DONE -> { done++; days++ }
                 Cell.MISSED, Cell.OPEN -> days++
                 Cell.BLANK -> {}

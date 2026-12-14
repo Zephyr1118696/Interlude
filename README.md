@@ -27,7 +27,7 @@ Everything stays on your phone. Interlude has no account, no ads and no analytic
 
 1. Download the APK and open it on your phone. Allow installs from this source if Android asks.
 2. Open Interlude and follow the setup. It walks you through each permission below.
-3. In the **Apps** tab, create a group, add the apps you want to guard and set a daily limit.
+3. In the **Apps** tab, create a group, add the apps you want to guard and set a daily limit on its card.
 
 Installing an update over an older version can switch Accessibility off once on some phones. Turn it back on
 after updating.

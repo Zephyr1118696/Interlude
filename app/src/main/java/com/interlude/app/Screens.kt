@@ -1156,7 +1156,6 @@ fun SettingsScreen(st: AppState, perms: PermState, onPermissions: () -> Unit, on
             "Sleep",
             info = "Set your sleep hours once. Then choose Block or Count double for each group on its Rules page. Phone, emergency calls and clock apps are never covered."
         ) {
-            val ctx = LocalContext.current
             AppCard {
                 Column {
                     Text(Sleep.summary(s.sleepPlan()), fontSize = 14.sp, color = c.onSurfaceVariant)

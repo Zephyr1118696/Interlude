@@ -16,7 +16,14 @@ class TodoWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_TOGGLE = "com.interlude.app.widget.TODO_TOGGLE"
         const val ACTION_REFRESH = "com.interlude.app.widget.TODO_REFRESH"
+        const val ACTION_MIDNIGHT = "com.interlude.app.widget.TODO_MIDNIGHT"
         const val EXTRA_TASK_ID = "task_id"
+
+        fun scheduleMidnight(ctx: Context) =
+            Widgets.scheduleMidnight(ctx, TodoWidgetProvider::class.java, ACTION_MIDNIGHT, 26)
+
+        private fun cancelMidnight(ctx: Context) =
+            Widgets.cancelMidnight(ctx, TodoWidgetProvider::class.java, ACTION_MIDNIGHT, 26)
 
         fun updateAll(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)
@@ -71,9 +78,18 @@ class TodoWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onEnabled(ctx: Context) {
+        scheduleMidnight(ctx)
+    }
+
+    override fun onDisabled(ctx: Context) {
+        cancelMidnight(ctx)
+    }
+
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         Store.init(ctx); Store.ensureDay()
         ids.forEach { updateOne(ctx, mgr, it) }
+        scheduleMidnight(ctx)
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
@@ -82,10 +98,14 @@ class TodoWidgetProvider : AppWidgetProvider() {
         when (intent.action) {
             ACTION_TOGGLE -> {
                 val id = intent.getLongExtra(EXTRA_TASK_ID, -1L)
-                if (id >= 0) Store.toggleTask(ctx, id)
-                updateAll(ctx)
+                if (id >= 0) Store.toggleTask(ctx, id) // redraws every widget
             }
             ACTION_REFRESH -> updateAll(ctx)
+            ACTION_MIDNIGHT -> {
+                Store.ensureDay()
+                updateAll(ctx)
+                scheduleMidnight(ctx)
+            }
         }
     }
 }

@@ -287,7 +287,7 @@ object Store {
             id = s.nextId
             s.copy(
                 groups = s.groups + Group(
-                    id = s.nextId, name = name, apps = apps, limitMin = 60,
+                    id = s.nextId, name = name, apps = apps, limitMin = null,
                     baseSec = baseSec, perTaskSec = perTaskSec, checkinMin = checkinMin, strict = strict,
                     reminder = cleanReminder(reminder), sleep = sleep
                 ),

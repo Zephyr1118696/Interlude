@@ -108,6 +108,7 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.interlude.app.widget.TODO_TOGGLE" />
                 <action android:name="com.interlude.app.widget.TODO_REFRESH" />
+                <action android:name="com.interlude.app.widget.TODO_MIDNIGHT" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
